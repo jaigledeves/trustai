@@ -63,6 +63,9 @@ criptográfica.
 permite comprobar dos hechos: (1) el activo existía no más tarde que la
 fecha del bloque y (2) cualquier modificación posterior del activo o del
 análisis de IA es detectable. Ver ADR-015 (supersede a ADR-001).
+`dtr-3`, el esquema de los registros nuevos, ancla además el modo de
+certificación: completo o privado. En el privado, el archivo no sale del
+dispositivo y no hay análisis de IA (ADR-017).
 
 > Qué demuestra y qué no demuestra un DTR, con fuentes:
 > [15-Posicionamiento.md](15-Posicionamiento.md).

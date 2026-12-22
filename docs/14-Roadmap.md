@@ -82,6 +82,17 @@ sin confiar en el DTR que entrega Ancrux.
 | D2 | Documento de posicionamiento: qué demuestra y qué no demuestra un DTR; comparación con RFC 3161, PKI/FEA, OpenTimestamps, Blockcerts/VC, C2PA y eIDAS 2.0 | hecho: [15-Posicionamiento.md](15-Posicionamiento.md) |
 | D3 | Ampliar `13-Security.md` con gestión de claves, seguridad de upload y aislamiento entre organizaciones (controles ya implementados) | hecho: §7-§11 de [13-Security.md](13-Security.md) |
 
+### Fase E - Certificación privada (*Private Proof*)
+
+| # | Mejora | Estado |
+|---|---|---|
+| E1 | Esquema `dtr-3` con el modo anclado y sal, y paquete `ancrux-proof-2` | hecho ([ADR-017](adr/ADR-017-dtr-3-modo-privado-y-sal.md)) |
+| E2 | API que recibe solo el hash, el tamaño y el tipo; un archivo descartado se puede volver a certificar | hecho: `POST /assets/private` |
+| E3 | Web: elegir el modo, certificar sin subir el archivo y verificarlo en el navegador | hecho |
+| E4 | El navegador y el CLI muestran el modo anclado; documentación y landing | hecho |
+
+Desde esta fase, C2, C3 y C5 también admiten `dtr-3` con `ancrux-proof-2`.
+
 ## 5. Siguiente etapa (documentado, no planificado)
 
 Mejoras válidas para una operación con usuarios reales. Se registran para
@@ -92,7 +103,6 @@ completar la visión; no se implementarán sin esa necesidad.
 | Cuentas | MFA (passkeys/WebAuthn o TOTP); contraseña mínima de 12 caracteres con chequeo contra listas de contraseñas filtradas; revocación server-side del JWT al cerrar sesión y expiración más corta que 7 días |
 | Cuentas | Adaptador de notificaciones real (hoy `StubNotificationAdapter` no envía correo y las cuentas se activan a mano con el comando `account`; hace falta un dominio propio) |
 | Datos | `keyId` en el blob cifrado para permitir rotación; gestión de claves con KMS; golden set y evals del análisis de IA, con casos de inyección (ver `10-AI-Architecture.md`) |
-| Producto | Modo *Private Proof*: certificar solo el hash sin que el archivo salga del dispositivo y sin análisis IA |
 | Producto | Linaje de versiones (`parent` / `supersedes`); identidad del emisor (firma del DTR, DID o X.509) |
 | Escala | Merkle batching (mencionado en ADR-003, sin implementar); migración a Base Mainnet con política de longevidad |
 | Madurez | Verificación del contrato también en Basescan (ya verificado en Sourcify); migración a NestJS 11, Zod 4 y Vitest 4 (los avisos críticos restantes de `tinypool` son solo de desarrollo y dependen de Vitest) |

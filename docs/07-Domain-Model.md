@@ -174,7 +174,7 @@ vacío cuando el hash ya estaba anclado y no hubo transacción propia.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT : subida + análisis IA
+    [*] --> DRAFT : subida + análisis IA,\no solo la huella (modo privado)
     DRAFT --> READY : revisión humana aprobada\n(canonicalHash calculado)
     DRAFT --> DISCARDED : descartado por el usuario
     READY --> ANCHORING : enviado a anclaje
@@ -186,7 +186,7 @@ stateDiagram-v2
 
 | Estado | Significado para el usuario (RF-014) |
 |---|---|
-| DRAFT | "Revisa el análisis antes de certificar" — todo editable. |
+| DRAFT | "Revisa el análisis antes de certificar" — todo editable. En modo privado no hay análisis: solo se confirma o se descarta. |
 | READY | "Listo para certificar" — análisis congelado. |
 | ANCHORING | "Certificando en blockchain…" — asíncrono (RNF-022). |
 | CERTIFIED | "Certificado" — verificable públicamente. |

@@ -39,7 +39,7 @@ previstas del TDD maestro.
 
 ## Herramientas
 
-- [packages/verify-cli](../packages/verify-cli/README.md) — CLI `ancrux-verify`: verifica un registro `dtr-2` desde el archivo, el paquete de prueba `ancrux-proof-1` (ADR-016) y un nodo RPC público, sin confiar en Ancrux.
+- [packages/verify-cli](../packages/verify-cli/README.md) — CLI `ancrux-verify`: verifica un registro `dtr-2` o `dtr-3` desde el archivo, el paquete de prueba (`ancrux-proof-1`, ADR-016, o `ancrux-proof-2`, ADR-017) y un nodo RPC público, sin confiar en Ancrux.
 
 ## Architecture Decision Records
 
@@ -64,6 +64,7 @@ con una ADR nueva.
 | [ADR-014](adr/ADR-014-clasificador-de-severidad-de-veredicto-y-token-warning.md) | Clasificador de severidad de veredicto compartido y token semántico `--warning` |
 | [ADR-015](adr/ADR-015-dtr-2-nucleo-y-enriquecimiento-separados.md) | Esquema `dtr-2` con núcleo verificable y enriquecimiento IA separados |
 | [ADR-016](adr/ADR-016-paquete-de-prueba-publico.md) | Paquete de prueba público `ancrux-proof-1` para registros `dtr-2` |
+| [ADR-017](adr/ADR-017-dtr-3-modo-privado-y-sal.md) | Esquema `dtr-3` con modo de certificación y sal, y paquete `ancrux-proof-2` |
 
 ## Índice maestro / estado
 

@@ -98,6 +98,10 @@ serverless.
   límite efectivo de certificación es ese y no `MAX_UPLOAD_BYTES`. Subir el límite
   real exigiría subir el archivo sin pasar por la función (p. ej. directamente a la
   API o al almacenamiento).
+- **Certificación privada (`POST /assets/private`)**: el archivo no se envía, así
+  que el límite de Vercel no se aplica. El navegador admite archivos de hasta
+  10 MB (`MAX_FILE_BYTES` de `dtr-core`), el mismo máximo que la verificación
+  independiente.
 - **Verificación pública (`POST /public/verify/:id`)**: el navegador llama
   directamente a la API (`NEXT_PUBLIC_API_BASE_URL`), sin pasar por Vercel, así que
   aplica `MAX_UPLOAD_BYTES`.

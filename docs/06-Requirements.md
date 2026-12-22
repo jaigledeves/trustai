@@ -51,6 +51,7 @@ RGPD del segmento (03 §Riesgos) y control de scope de la Constitución
 | RF-014 | Estados explícitos del ciclo de vida: borrador → pendiente de anclaje → certificado / fallido, visibles en todo momento | Must | UC-01, UC-03 |
 | RF-015 | Eliminación de activos y DTRs por el propietario (off-chain) | Must | UC-03 |
 | RF-016 | Otros formatos (Office, audio, vídeo, repositorios) | Won't (MVP) | — |
+| RF-017 | Certificación privada: el archivo no sale del dispositivo; Ancrux recibe solo hash, tamaño y tipo, sin copia ni análisis de IA (ADR-017). RF-013 y RF-020 a RF-025 no aplican a estos registros | Should | UC-01 |
 
 ### Análisis IA
 
@@ -82,7 +83,7 @@ RGPD del segmento (03 §Riesgos) y control de scope de la Constitución
 | ID | Requisito | Prioridad | UC |
 |---|---|---|---|
 | RF-040 | Verificación pública sin cuenta ni pago | Must | UC-02 |
-| RF-041 | Verificación completa: subir documento + DTR → veredicto de integridad | Must | UC-02 |
+| RF-041 | Verificación completa: subir documento + DTR → veredicto de integridad. Un registro privado se verifica en el navegador o con el CLI, sin subir el archivo (RF-017) | Must | UC-02 |
 | RF-042 | Consulta por hash: prueba de existencia y timestamp (sin exponer contenido ni análisis) | Should | UC-02 |
 | RF-043 | QR y URL pública de verificación por cada DTR | Must | UC-05 |
 | RF-044 | Enlace a la transacción blockchain para verificación independiente de Ancrux | Must | UC-02 |
