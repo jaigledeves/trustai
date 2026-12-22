@@ -72,6 +72,9 @@ export const certifyDictionary = {
   },
   review: {
     title: "Revisión de IA",
+    /** Same numbers as `DEFAULT_TEXT_EXTRACTION_LIMITS` in apps/api. */
+    longDocumentNote:
+      "En un documento largo, la IA solo lee el comienzo: hasta 100 páginas o 200 000 caracteres. La certificación cubre siempre el archivo completo.",
     summaryLabel: "Resumen",
     classificationLabel: "Clasificación",
     languageLabel: "Idioma",
@@ -88,13 +91,15 @@ export const certifyDictionary = {
    * Localized replacements for `record.analysisFailureReason` (RNF-041):
    * that field is sourced from a backend job's raw `output.message`
    * (untranslated, English) and MUST never be rendered directly. Only
-   * `noTextLayer`/`noContent` map known literal API strings 1:1; anything
+   * `noTextLayer`/`tooComplex`/`noContent` map known literal API strings 1:1; anything
    * else (dynamic Zod-issue messages, defensive not-found errors, or a
    * missing reason) resolves to `generic`.
    */
   analysisError: {
     noTextLayer:
       "El documento no tiene texto extraíble. Por ahora solo se admiten PDFs con texto, no imágenes escaneadas.",
+    tooComplex:
+      "El documento es demasiado complejo para analizarlo. Puedes descartar este borrador y certificarlo con la certificación privada, que no necesita análisis.",
     noContent: "El proveedor de IA no devolvió contenido para este documento. Inténtalo de nuevo.",
     generic: "No se pudo analizar el documento.",
   },

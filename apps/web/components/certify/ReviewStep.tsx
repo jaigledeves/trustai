@@ -32,7 +32,7 @@ export function hasAnalysisFailed(
 /**
  * Maps `record.analysisFailureReason` — a raw, untranslated string sourced
  * from a backend pg-boss job's `output.message` — to a localized Spanish
- * message (RNF-041: never render the raw API string). Only the two known
+ * message (RNF-041: never render the raw API string). Only the known
  * literal failure messages get an exact mapping; everything else (dynamic
  * Zod-issue text, defensive not-found errors, or a missing reason) falls
  * back to a generic message, matching the exploration's own finding that
@@ -44,6 +44,9 @@ export function localizeFailureReason(reason: string | null | undefined): string
   }
   if (reason.includes("no extractable text layer")) {
     return certifyDictionary.analysisError.noTextLayer;
+  }
+  if (reason.includes("too complex to extract")) {
+    return certifyDictionary.analysisError.tooComplex;
   }
   if (reason.includes("returned no content")) {
     return certifyDictionary.analysisError.noContent;
@@ -101,7 +104,12 @@ export function ReviewStep({ id, record }: ReviewStepProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">{certifyDictionary.review.title}</h2>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">{certifyDictionary.review.title}</h2>
+        <p className="text-sm text-muted-foreground text-pretty">
+          {certifyDictionary.review.longDocumentNote}
+        </p>
+      </div>
       <div className="space-y-1.5">
         <Label htmlFor="review-summary">{certifyDictionary.review.summaryLabel}</Label>
         <Textarea
