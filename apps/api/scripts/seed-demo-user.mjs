@@ -58,6 +58,7 @@ async function main() {
 
   console.log("\nDemo user ready to log in:");
   console.log(`  Email:    ${email}`);
+  // Never print the password: terminal and CI output is often kept.
   console.log("  Password: the DEMO_PASSWORD value (or the default in this script)");
 }
 
