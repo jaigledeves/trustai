@@ -33,7 +33,7 @@ describe("RegisterForm (spec: web-auth-flow Registration)", () => {
     expect(requestMade).toBe(false);
   });
 
-  it("shows the 'revisa tu email' success screen on successful registration (no redirect, no auto-login)", async () => {
+  it("shows the manual-activation success screen on successful registration (no redirect, no auto-login)", async () => {
     const user = userEvent.setup();
     server.use(
       http.post("http://localhost:3000/api/backend/auth/register", () =>
@@ -52,7 +52,7 @@ describe("RegisterForm (spec: web-auth-flow Registration)", () => {
 
     expect(
       await screen.findByText(
-        "Revisa tu email para verificar tu cuenta antes de iniciar sesión.",
+        "Recibimos tu solicitud. Durante el piloto las cuentas se activan a mano y no se envían emails: podrás iniciar sesión cuando activemos la tuya.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -92,7 +92,7 @@ describe("RegisterForm (spec: web-auth-flow Registration)", () => {
     await vi.waitFor(() =>
       expect(
         screen.getByText(
-          "Revisa tu email para verificar tu cuenta antes de iniciar sesión.",
+          "Recibimos tu solicitud. Durante el piloto las cuentas se activan a mano y no se envían emails: podrás iniciar sesión cuando activemos la tuya.",
         ),
       ).toBeInTheDocument(),
     );

@@ -21,7 +21,7 @@ describe("ForgotPasswordForm (spec: auth-password-recovery — Forgot-Password E
 
     render(<ForgotPasswordForm />);
     await user.type(screen.getByLabelText("Email"), "not-an-email");
-    await user.click(screen.getByRole("button", { name: "Enviar enlace" }));
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(
       await screen.findByText("Ingresa un email válido."),
@@ -39,11 +39,11 @@ describe("ForgotPasswordForm (spec: auth-password-recovery — Forgot-Password E
 
     render(<ForgotPasswordForm />);
     await user.type(screen.getByLabelText("Email"), "user@example.com");
-    await user.click(screen.getByRole("button", { name: "Enviar enlace" }));
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(
       await screen.findByText(
-        "Si existe una cuenta con ese email, te enviamos un enlace para restablecer tu contraseña.",
+        "Durante el piloto no se envían emails. Pide a quien te dio acceso un enlace para restablecer tu contraseña.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -69,10 +69,10 @@ describe("ForgotPasswordForm (spec: auth-password-recovery — Forgot-Password E
 
     render(<ForgotPasswordForm />);
     await user.type(screen.getByLabelText("Email"), "user@example.com");
-    await user.click(screen.getByRole("button", { name: "Enviar enlace" }));
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
 
     const submitButton = await screen.findByRole("button", {
-      name: "Enviar enlace",
+      name: "Continuar",
     });
     expect(submitButton).toBeDisabled();
     expect(submitButton).toHaveAttribute("aria-busy", "true");
@@ -81,7 +81,7 @@ describe("ForgotPasswordForm (spec: auth-password-recovery — Forgot-Password E
     await vi.waitFor(() =>
       expect(
         screen.getByText(
-          "Si existe una cuenta con ese email, te enviamos un enlace para restablecer tu contraseña.",
+          "Durante el piloto no se envían emails. Pide a quien te dio acceso un enlace para restablecer tu contraseña.",
         ),
       ).toBeInTheDocument(),
     );

@@ -63,7 +63,7 @@ test.describe("Public verify (register -> certify -> confirm -> unauthenticated 
     await page.getByLabel("Confirmar contraseña").fill(password);
     await page.getByRole("button", { name: "Registrarme" }).click();
     await expect(
-      page.getByText("Revisa tu email para verificar tu cuenta antes de iniciar sesión."),
+      page.getByText("Recibimos tu solicitud. Durante el piloto las cuentas se activan a mano y no se envían emails: podrás iniciar sesión cuando activemos la tuya."),
     ).toBeVisible();
 
     await verifyUserDirectly(email);
