@@ -15,6 +15,7 @@ import { getProofPackage, proofPackageDownloadUrl } from "../../lib/api/public-v
 import { config } from "../../lib/config";
 import { truncateId } from "../../lib/format";
 import { cn } from "../../lib/utils";
+import { PLAIN_QUESTIONS, summarizeSteps, type PlainAnswer } from "../../lib/verify/plain-checks";
 import { VERDICT_SEVERITY_STYLES, type VerdictSeverity } from "../../lib/verify/verdict";
 import { Button } from "../ui/button";
 
@@ -39,12 +40,20 @@ const STEP_STATUS_STYLES: Record<StepStatus, { Icon: LucideIcon; badge: string; 
   skipped: { Icon: Minus, badge: "bg-muted text-muted-foreground", text: "text-muted-foreground" },
 };
 
+const ANSWER_STEP_STATUS: Record<PlainAnswer, StepStatus> = {
+  yes: "ok",
+  no: "failed",
+  unknown: "skipped",
+};
+
 /**
  * Independent verification view (roadmap C2/C4): the visitor picks the
  * original file and the browser runs `runIndependentVerification`, which
  * downloads the public proof (ADR-016), recomputes the hashes with dtr-core
- * and reads the AnchorRegistry contract over a public RPC. Each step is shown
- * with its inputs and result, so the outcome does not rest on Ancrux's word.
+ * and reads the AnchorRegistry contract over a public RPC. The result leads
+ * with three plain-language answers; each technical step stays available in a
+ * disclosure with its inputs and result, so the outcome does not rest on
+ * Ancrux's word.
  *
  * viem is loaded lazily (`chain-reader`) when the check runs, keeping it out
  * of the page's initial bundle.
@@ -136,14 +145,14 @@ function VerificationReport({ result }: { result: IndependentVerificationResult 
   const titleId = useId();
   const copy = t.outcomes[result.outcome];
   const { role, className, Icon } = VERDICT_SEVERITY_STYLES[OUTCOME_SEVERITY[result.outcome]];
+  // The other outcomes compared nothing, so there are no answers to give.
+  const hasAnswers = result.outcome === "verified" || result.outcome === "failed";
+  // Collapsed only when there is nothing in the steps the visitor must read.
+  const startsOpen =
+    result.outcome !== "verified" || result.steps.some((step) => step.warning !== undefined);
 
   return (
     <div className="mt-6 flex flex-col gap-4 border-t border-border pt-6">
-      <ol aria-label={t.stepsLabel} className="flex flex-col gap-3">
-        {result.steps.map((step) => (
-          <StepItem key={step.id} step={step} />
-        ))}
-      </ol>
       <div role={role} aria-labelledby={titleId} className={cn("rounded-xl p-4", className)}>
         <div className="flex items-center gap-2">
           <Icon className="size-5" aria-hidden="true" />
@@ -153,7 +162,51 @@ function VerificationReport({ result }: { result: IndependentVerificationResult 
         </div>
         <p className="mt-1 text-sm">{copy.message}</p>
       </div>
+      {hasAnswers ? <PlainAnswers steps={result.steps} /> : null}
+      <details className="group" open={startsOpen}>
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-primary marker:content-none">
+          {t.detailsLabel}
+          <span
+            aria-hidden="true"
+            className="flex size-4 shrink-0 items-center justify-center text-muted-foreground transition-transform group-open:rotate-45"
+          >
+            +
+          </span>
+        </summary>
+        <ol aria-label={t.stepsLabel} className="mt-3 flex flex-col gap-3">
+          {result.steps.map((step) => (
+            <StepItem key={step.id} step={step} />
+          ))}
+        </ol>
+      </details>
     </div>
+  );
+}
+
+function PlainAnswers({ steps }: { steps: VerificationStep[] }) {
+  const answers = summarizeSteps(steps);
+
+  return (
+    <ul aria-label={t.questionsLabel} className="flex flex-col gap-3">
+      {PLAIN_QUESTIONS.map((question) => {
+        const answer = answers[question];
+        const { Icon, badge } = STEP_STATUS_STYLES[ANSWER_STEP_STATUS[answer]];
+        return (
+          <li key={question} className="flex gap-3 text-sm">
+            <span
+              aria-hidden="true"
+              className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", badge)}
+            >
+              <Icon className="size-4" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="font-medium">{t.questions[question].title}</p>
+              <p className="text-muted-foreground text-pretty">{t.questions[question][answer]}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

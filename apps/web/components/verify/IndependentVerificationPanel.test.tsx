@@ -80,6 +80,8 @@ describe("IndependentVerificationPanel", () => {
     await pickAndRun();
 
     const list = await screen.findByRole("list", { name: t.stepsLabel });
+    // A warning lives in the details, so they start open even when verified.
+    expect(list.closest("details")).toHaveAttribute("open");
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(7);
     expect(items[0]).toHaveTextContent(t.steps.file);
@@ -99,6 +101,33 @@ describe("IndependentVerificationPanel", () => {
       expect.objectContaining({ trustRecordId: "rec-1" }),
       expect.anything(),
     );
+  });
+
+  it("answers three plain questions and keeps the technical steps collapsed when verified", async () => {
+    runMock.mockResolvedValueOnce({
+      outcome: "verified",
+      steps: [
+        { id: "file", status: "ok", code: "file_pdf", facts: [] },
+        { id: "proof", status: "ok", code: "proof_ok", facts: [] },
+        { id: "coreHash", status: "ok", code: "core_match", facts: [] },
+        { id: "anchorHash", status: "ok", code: "anchor_hash_match", facts: [] },
+        { id: "network", status: "ok", code: "network_match", facts: [] },
+        { id: "contract", status: "ok", code: "contract_known", facts: [] },
+        { id: "anchored", status: "ok", code: "anchored", facts: [] },
+      ],
+    });
+
+    await pickAndRun();
+
+    const questions = await screen.findByRole("list", { name: t.questionsLabel });
+    const items = within(questions).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent(t.questions.sameFile.title);
+    expect(items[0]).toHaveTextContent(t.questions.sameFile.yes);
+    expect(items[1]).toHaveTextContent(t.questions.recordIntact.yes);
+    expect(items[2]).toHaveTextContent(t.questions.publiclyRecorded.yes);
+    expect(questions.closest("details")).toBeNull();
+    expect(screen.getByText(t.detailsLabel).closest("details")).not.toHaveAttribute("open");
   });
 
   it("shows a failed step and the failed outcome as an alert", async () => {
@@ -123,6 +152,12 @@ describe("IndependentVerificationPanel", () => {
     expect(items[4]).toHaveTextContent(t.codes.rpc_error);
     expect(items[5]).toHaveTextContent(t.status.skipped);
     expect(screen.getByRole("alert", { name: t.outcomes.failed.title })).toBeInTheDocument();
+    expect(list.closest("details")).toHaveAttribute("open");
+
+    // An unreachable network is "could not check", never "not recorded".
+    const questions = screen.getByRole("list", { name: t.questionsLabel });
+    expect(questions).toHaveTextContent(t.questions.publiclyRecorded.unknown);
+    expect(questions).not.toHaveTextContent(t.questions.publiclyRecorded.no);
   });
 
   it("shows the legacy message for a dtr-1 record", async () => {
@@ -145,6 +180,8 @@ describe("IndependentVerificationPanel", () => {
       t.outcomes.legacy.message,
     );
     expect(screen.getByText(t.codes.proof_legacy)).toBeInTheDocument();
+    // Nothing was compared, so there are no answers to give.
+    expect(screen.queryByRole("list", { name: t.questionsLabel })).not.toBeInTheDocument();
   });
 
   it("never shows a stale outcome for a file picked while a run was in flight", async () => {
