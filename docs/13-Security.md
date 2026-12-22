@@ -388,6 +388,7 @@ intentó refutar cada candidato.
 | Una transacción de anclaje revertida quedaba como certificada | baja | Se revisa el estado del recibo; si revirtió, se consulta la cadena antes de certificar y, si el hash no está anclado, el registro pasa a `FAILED` sin reintento automático (`apps/api/src/application/certification/jobs/confirm-anchor.handler.ts`) |
 | El registro revelaba si un email ya existía | baja | Misma respuesta 201 en ambos casos, aviso al titular y límite por cuenta (`apps/api/src/application/auth/register.use-case.ts`) |
 | Tokens de verificación y restablecimiento escritos en los logs por el notificador provisional (corregido el 2026-12-22) | sin clasificar | El notificador ya no registra tokens ni emails salvo activación explícita en desarrollo; el acceso se da con un comando de operador (`apps/api/src/cli/account-access.ts`) |
+| Dependencias de producción con vulnerabilidades conocidas: 71 avisos de `pnpm audit --prod`, 6 críticos (Next.js y `proxy-addr`) y 32 altos (corregido el 2026-12-22) | crítica | Next.js actualizado y versiones mínimas para dependencias transitivas en `pnpm-workspace.yaml` (`overrides`); quedan 5 avisos, ver "Abiertos" |
 
 ### Abiertos
 
@@ -395,4 +396,5 @@ intentó refutar cada candidato.
 |---|---|---|
 | `enrichmentHash` sin sal: quien tenga el archivo y la prueba puede adivinar el nombre de archivo por fuerza bruta en su equipo, sin consultar a Ancrux | confirmado, baja | Esquema `dtr-3` con sal (ver `14-Roadmap.md`, sección 5) |
 | Extracción de PDF y llamada a la IA sin límites de páginas, caracteres ni tiempo | a validar | Prueba local con un PDF de alta compresión; limitar páginas y texto y fijar `max_completion_tokens` |
+| Avisos restantes de `pnpm audit --prod` (2026-12-22): `zod` 3 y `deepmerge-ts` (altos), `file-type` (dos) y `@nestjs/core` 10 (moderados) | aceptado por ahora: la corrección exige una versión mayor y una búsqueda en el código no encontró uso directo de las funciones afectadas | Migrar a NestJS 11 y Zod 4, y revisar `deepmerge-ts` al actualizar Prisma |
 | Origen de la IP del cliente para los límites por IP | a validar | Confirmar el comportamiento de `X-Forwarded-For` en Vercel y la dirección que Railway entrega a la API |

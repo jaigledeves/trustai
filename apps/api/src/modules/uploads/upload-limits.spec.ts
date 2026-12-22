@@ -42,9 +42,8 @@ describe("resolveMaxUploadBytes", () => {
 
 describe("uploadMulterOptions", () => {
   it("limits uploads to a single file of at most the resolved size", () => {
-    // busboy rejects a file once it reaches `fileSize`, hence the +1.
     expect(uploadMulterOptions.limits).toEqual({
-      fileSize: DEFAULT_MAX_UPLOAD_BYTES + 1,
+      fileSize: DEFAULT_MAX_UPLOAD_BYTES,
       files: 1,
     });
   });

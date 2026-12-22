@@ -12,3 +12,23 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+# Security floors for transitive packages whose parents pin a vulnerable
+# version. Same major as the parent expects. Remove an entry once the parent
+# asks for a fixed version on its own.
+overrides:
+  baseline-browser-mapping@2: ^2.11.0
+  body-parser@1: ^1.20.9
+  browserslist@4: ^4.28.7
+  cron-parser@5: ^5.10.1
+  effect@3: ^3.22.1
+  js-yaml@4: ^4.3.2
+  lodash@4: ^4.17.24
+  multer@2: ^2.5.0
+  nanoid@3: ^3.3.18
+  postcss@8: ^8.5.18
+  proxy-addr@2: ^2.0.8
+  qs@6: ^6.16.1
+  semver@6: ^6.3.2
+  semver@7: ^7.8.6
+  source-map-js@1: ^1.2.2
+  ws@8: ^8.23.0

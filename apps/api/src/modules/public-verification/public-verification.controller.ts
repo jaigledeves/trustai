@@ -14,7 +14,6 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiConsumes, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { ProofPackageV1 } from "@trustai/dtr-core";
@@ -30,7 +29,7 @@ import type {
 } from "../../application/verification/verify-document.use-case";
 import { VerifyDocumentUseCase } from "../../application/verification/verify-document.use-case";
 import type { VerificationAttemptChannel } from "../../ports/verification-attempt-repository.port";
-import { uploadMulterOptions } from "../uploads/upload-limits";
+import { UploadFileInterceptor } from "../uploads/upload-file.interceptor";
 import { ProofPackageResponseDto } from "./dto/proof-package-response.dto";
 import { ChainAnchorResponseDto, VerifyHashResponseDto } from "./dto/verify-hash-response.dto";
 import { VerifyUploadResponseDto } from "./dto/verify-upload-response.dto";
@@ -171,7 +170,7 @@ export class PublicVerificationController {
   // Size limit only: no PDF signature check here, because verification
   // hashes whatever is uploaded and a non-matching file must still get its
   // normal verdict (ASSET_MISMATCH/INVALID_RECORD), not a 400.
-  @UseInterceptors(FileInterceptor("file", uploadMulterOptions))
+  @UseInterceptors(UploadFileInterceptor)
   @ApiConsumes("multipart/form-data")
   @ApiQuery({ name: "channel", required: false, enum: VALID_CHANNELS })
   @ApiOperation({
