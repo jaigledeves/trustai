@@ -16,6 +16,7 @@ const BOUNDARY = "trustai-test-boundary";
 function multipartRequest(
   fileBytes: Buffer,
   field: string,
+  closing = `\r\n--${BOUNDARY}--\r\n`,
 ): Readable & { headers: Record<string, string> } {
   const body = Buffer.concat([
     Buffer.from(
@@ -24,7 +25,7 @@ function multipartRequest(
         "Content-Type: application/pdf\r\n\r\n",
     ),
     fileBytes,
-    Buffer.from(`\r\n--${BOUNDARY}--\r\n`),
+    Buffer.from(closing),
   ]);
   const req = Readable.from([body]) as Readable & { headers: Record<string, string> };
   req.headers = {
@@ -38,10 +39,11 @@ async function runUploadInterceptor(
   handler: object,
   fileBytes: Buffer,
   field = "file",
+  closing?: string,
 ): Promise<unknown> {
   const interceptors = Reflect.getMetadata(INTERCEPTORS_METADATA, handler) as InterceptorClass[];
   const Interceptor = interceptors[0]!;
-  const req = multipartRequest(fileBytes, field);
+  const req = multipartRequest(fileBytes, field, closing);
   const context = {
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => ({}) }),
   } as unknown as ExecutionContext;
@@ -61,6 +63,12 @@ describe.each([
   it("rejects a file sent in an unexpected field with 400", async () => {
     await expect(
       runUploadInterceptor(handler, Buffer.from("%PDF-"), "other"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("rejects a truncated body with 400", async () => {
+    await expect(
+      runUploadInterceptor(handler, Buffer.from("%PDF-"), "file", ""),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 

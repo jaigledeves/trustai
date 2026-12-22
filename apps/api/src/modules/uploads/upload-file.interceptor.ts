@@ -13,8 +13,9 @@ import { uploadMulterOptions } from "./upload-limits";
  *
  * `@nestjs/platform-express` 10 maps multer errors by message text, and newer
  * multer releases (needed for their security fixes) reworded one message and
- * added error codes. Whatever Nest leaves unmapped is still a malformed
- * request, so it is answered with 400 instead of 500.
+ * added error codes. A `MulterError` that Nest leaves unmapped is still a
+ * malformed request, so it is answered with 400 instead of 500. Any other
+ * error passes through unchanged.
  */
 @Injectable()
 export class UploadFileInterceptor extends FileInterceptor("file", uploadMulterOptions) {
