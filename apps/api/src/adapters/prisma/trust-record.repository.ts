@@ -2,23 +2,33 @@ import { Injectable } from "@nestjs/common";
 import type {
   Anchor as PrismaAnchor,
   DigitalAsset as PrismaDigitalAsset,
+  Prisma,
   TrustRecord as PrismaTrustRecord,
 } from "@prisma/client";
 import { Anchor, AnchorStatus } from "../../domain/anchor.entity";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
 import { TrustRecord, TrustRecordState } from "../../domain/trust-record.entity";
-import type {
-  AiAnalysisUpdateFields,
-  ConfirmToReadyFields,
-  ReviewFieldsUpdate,
-  TrustRecordListFilters,
-  TrustRecordListResult,
-  TrustRecordRepositoryPort,
-  TrustRecordWithAssetAndAnchor,
+import {
+  RecordChangedError,
+  type AiAnalysisUpdateFields,
+  type ConfirmToReadyFields,
+  type ReviewFieldsUpdate,
+  type TrustRecordListFilters,
+  type TrustRecordListResult,
+  type TrustRecordRepositoryPort,
+  type TrustRecordWithAssetAndAnchor,
 } from "../../ports/trust-record-repository.port";
 import type { TransactionHandle } from "../../ports/queue.port";
-import { toDomainMode } from "./certification-mode";
+import { toDomainMode, toDomainState } from "./trust-record-enums";
 import { PrismaService } from "./prisma.service";
+
+/**
+ * A private record never had a file name (ADR-017). Its asset may have one if
+ * the record was discarded and the same file was uploaded afterwards.
+ */
+function visibleFilename(filename: string | null, mode: PrismaTrustRecord["mode"]): string | null {
+  return mode === "PRIVATE" ? null : filename;
+}
 
 /**
  * Phase 3 (task 3.5) introduced the minimal surface: `findById` (unscoped
@@ -62,7 +72,7 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
 
     return {
       trustRecord: this.toDomain(record),
-      asset: this.assetToDomain(record.asset),
+      asset: this.assetToDomain(record.asset, record.mode),
     };
   }
 
@@ -81,6 +91,8 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
     // the prior `{ asset: { organizationId } }`.
     const where = {
       ...(filters?.state ? { state: filters.state } : {}),
+      // A private record shows no file name, so a search must not match one.
+      ...(filters?.search ? { mode: "FULL" as const } : {}),
       asset: {
         organizationId,
         ...(filters?.search
@@ -117,9 +129,9 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
     return {
       items: records.map((record) => ({
         id: record.id,
-        state: this.toDomainState(record.state),
+        state: toDomainState(record.state),
         mode: toDomainMode(record.mode),
-        filename: record.asset.filename,
+        filename: visibleFilename(record.asset.filename, record.mode),
         aiClassification: record.aiClassification,
         createdAt: record.createdAt,
       })),
@@ -142,62 +154,67 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
     return {
       trustRecord: this.toDomain(record),
       issuedAt: record.issuedAt ? record.issuedAt.toISOString() : null,
-      asset: this.assetToDomain(record.asset),
+      asset: this.assetToDomain(record.asset, record.mode),
       anchor: record.anchor ? this.anchorToDomain(record.anchor) : null,
     };
   }
 
   async updateAiAnalysis(id: string, fields: AiAnalysisUpdateFields): Promise<void> {
-    await this.prisma.trustRecord.update({
-      where: { id },
-      data: {
-        aiSummary: fields.aiSummary,
-        aiClassification: fields.aiClassification,
-        aiLanguage: fields.aiLanguage,
-        aiProvider: fields.aiProvider,
-        aiModel: fields.aiModel,
-        aiModelVersion: fields.aiModelVersion,
-        aiPromptVersion: fields.aiPromptVersion,
-        aiTaxonomyVersion: fields.aiTaxonomyVersion,
-        aiAnalyzedAt: fields.aiAnalyzedAt,
-      },
+    await this.updateDraft({ id }, {
+      aiSummary: fields.aiSummary,
+      aiClassification: fields.aiClassification,
+      aiLanguage: fields.aiLanguage,
+      aiProvider: fields.aiProvider,
+      aiModel: fields.aiModel,
+      aiModelVersion: fields.aiModelVersion,
+      aiPromptVersion: fields.aiPromptVersion,
+      aiTaxonomyVersion: fields.aiTaxonomyVersion,
+      aiAnalyzedAt: fields.aiAnalyzedAt,
     });
   }
 
   async updateReviewFields(id: string, fields: ReviewFieldsUpdate): Promise<void> {
-    await this.prisma.trustRecord.update({
-      where: { id },
-      data: {
-        reviewedByUserId: fields.reviewedByUserId,
-        // Undefined fields are left untouched by Prisma (distinct from
-        // null, which would clear the column) — only explicitly-edited
-        // fields are included by the caller in the first place.
-        ...(fields.aiSummary !== undefined ? { aiSummary: fields.aiSummary } : {}),
-        ...(fields.aiClassification !== undefined
-          ? { aiClassification: fields.aiClassification }
-          : {}),
-        ...(fields.aiLanguage !== undefined ? { aiLanguage: fields.aiLanguage } : {}),
-      },
+    await this.updateDraft({ id }, {
+      reviewedByUserId: fields.reviewedByUserId,
+      // Undefined fields are left untouched by Prisma (distinct from
+      // null, which would clear the column) — only explicitly-edited
+      // fields are included by the caller in the first place.
+      ...(fields.aiSummary !== undefined ? { aiSummary: fields.aiSummary } : {}),
+      ...(fields.aiClassification !== undefined
+        ? { aiClassification: fields.aiClassification }
+        : {}),
+      ...(fields.aiLanguage !== undefined ? { aiLanguage: fields.aiLanguage } : {}),
     });
   }
 
   async confirmToReady(id: string, fields: ConfirmToReadyFields): Promise<void> {
-    await this.prisma.trustRecord.update({
-      where: { id },
-      data: {
-        state: "READY",
-        canonicalHash: fields.canonicalHash,
-        issuedAt: new Date(fields.issuedAt),
-        ...(fields.enrichmentSalt !== undefined ? { enrichmentSalt: fields.enrichmentSalt } : {}),
-      },
+    await this.updateDraft({ id, updatedAt: fields.readAt }, {
+      state: "READY",
+      canonicalHash: fields.canonicalHash,
+      issuedAt: new Date(fields.issuedAt),
+      ...(fields.enrichmentSalt !== undefined ? { enrichmentSalt: fields.enrichmentSalt } : {}),
     });
   }
 
   async discard(id: string): Promise<void> {
-    await this.prisma.trustRecord.update({
-      where: { id },
-      data: { state: "DISCARDED" },
+    await this.updateDraft({ id }, { state: "DISCARDED" });
+  }
+
+  /**
+   * Checks the state in the write itself: between the caller's read and this
+   * write, another request may have confirmed or discarded the record.
+   */
+  private async updateDraft(
+    where: { id: string; updatedAt?: Date },
+    data: Prisma.TrustRecordUncheckedUpdateManyInput,
+  ): Promise<void> {
+    const { count } = await this.prisma.trustRecord.updateMany({
+      where: { ...where, state: "DRAFT" },
+      data,
     });
+    if (count === 0) {
+      throw new RecordChangedError();
+    }
   }
 
   async submitForAnchoring(
@@ -257,7 +274,7 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
       record.assetId,
       record.assetHash,
       record.canonicalHash,
-      this.toDomainState(record.state),
+      toDomainState(record.state),
       record.versionNumber,
       record.aiSummary,
       record.aiClassification,
@@ -277,30 +294,16 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
     );
   }
 
-  private toDomainState(state: PrismaTrustRecord["state"]): TrustRecordState {
-    switch (state) {
-      case "DRAFT":
-        return TrustRecordState.DRAFT;
-      case "READY":
-        return TrustRecordState.READY;
-      case "ANCHORING":
-        return TrustRecordState.ANCHORING;
-      case "CERTIFIED":
-        return TrustRecordState.CERTIFIED;
-      case "FAILED":
-        return TrustRecordState.FAILED;
-      case "DISCARDED":
-        return TrustRecordState.DISCARDED;
-    }
-  }
-
-  private assetToDomain(record: PrismaDigitalAsset): DigitalAsset {
+  private assetToDomain(
+    record: PrismaDigitalAsset,
+    mode: PrismaTrustRecord["mode"],
+  ): DigitalAsset {
     return new DigitalAsset(
       record.id,
       record.sha256,
       record.mimeType,
       record.sizeBytes,
-      record.filename,
+      visibleFilename(record.filename, mode),
       record.storageRef,
       this.assetToDomainStatus(record.status),
       record.organizationId,

@@ -5,6 +5,14 @@ import type { TransactionHandle } from "./queue.port";
 
 export const TRUST_RECORD_REPOSITORY_PORT = Symbol("TrustRecordRepositoryPort");
 
+/** The record is no longer the draft the caller read, so nothing was written. */
+export class RecordChangedError extends Error {
+  constructor() {
+    super("The trust record changed while this request was running");
+    this.name = "RecordChangedError";
+  }
+}
+
 /**
  * public-verification design.md "Repository lookup" decision: everything
  * `VerifyDocumentUseCase` needs from one unscoped query — `trustRecord`
@@ -47,6 +55,8 @@ export interface ConfirmToReadyFields {
   issuedAt: string;
   /** dtr-3 only: the salt hashed into `canonicalHash`. */
   enrichmentSalt?: string;
+  /** `updatedAt` of the record that was hashed: a later edit must not be confirmed. */
+  readAt: Date;
 }
 
 /**
@@ -157,7 +167,8 @@ export interface TrustRecordRepositoryPort {
    * has already succeeded, so no partial/invalid state is ever persisted
    * (ai-document-analysis spec: "Provider Failure Handling"). The INV-21
    * DRAFT-only guard is the caller's responsibility
-   * (`TrustRecordStateMachine.assertMutableAiFields`) before calling this.
+   * (`TrustRecordStateMachine.assertMutableAiFields`) before calling this;
+   * throws `RecordChangedError` if the record left DRAFT since then.
    */
   updateAiAnalysis(id: string, fields: AiAnalysisUpdateFields): Promise<void>;
 
@@ -167,6 +178,7 @@ export interface TrustRecordRepositoryPort {
    * edits summary in DRAFT"). The INV-21 DRAFT-only guard is the caller's
    * responsibility. Only the fields present on `fields` are updated —
    * omitted fields are left untouched (partial patch, not full replace).
+   * Throws `RecordChangedError` if the record left DRAFT since then.
    */
   updateReviewFields(id: string, fields: ReviewFieldsUpdate): Promise<void>;
 
@@ -177,7 +189,8 @@ export interface TrustRecordRepositoryPort {
    * set once and never recomputed). The caller (`ConfirmReviewUseCase`)
    * is responsible for the state-machine guard and hash computation
    * before calling this — this method only persists the already-computed
-   * result.
+   * result, and throws `RecordChangedError` unless the record is still the
+   * DRAFT that was hashed.
    */
   confirmToReady(id: string, fields: ConfirmToReadyFields): Promise<void>;
 
@@ -185,6 +198,7 @@ export interface TrustRecordRepositoryPort {
    * Phase 5: DRAFT->DISCARDED persistence (dtr-lifecycle spec: "Discard
    * from DRAFT does not consume quota" — INV-50; there is no quota
    * implementation yet, so this is simply the state transition itself).
+   * Throws `RecordChangedError` if the record left DRAFT since it was read.
    */
   discard(id: string): Promise<void>;
 

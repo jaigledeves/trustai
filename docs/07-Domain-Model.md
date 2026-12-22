@@ -126,7 +126,7 @@ Fuera de alcance: diseño físico de base de datos (08), contratos de API
 | Invariante | Regla |
 |---|---|
 | INV-10 | `sha256` se calcula en la ingesta y nunca cambia. |
-| INV-11 | `sha256` es único por organización; un duplicado ofrece ver el DTR existente o crear versión (RF-012). |
+| INV-11 | `sha256` es único por organización; un duplicado ofrece ver el DTR existente o crear versión (RF-012). Si todos los DTR del archivo están `DISCARDED`, se crea uno nuevo sobre el mismo activo, en el modo elegido; al pasar a `private` se borran la copia y el nombre de archivo. |
 | INV-12 | El contenido se almacena siempre cifrado (`storageRef` apunta a blob cifrado, RNF-002). En una certificación privada Ancrux no recibe el archivo y `storageRef` es nulo (ADR-017). |
 | INV-13 | El borrado elimina blob y DTRs asociados (off-chain, RNF-011); el hash anclado permanece en la cadena por naturaleza. |
 

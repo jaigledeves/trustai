@@ -1,7 +1,7 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { createHash, randomUUID } from "node:crypto";
 import { ANALYZE_DOCUMENT_QUEUE } from "./jobs/analyze-document.handler";
-import type { CertificationMode } from "../../domain/trust-record.entity";
+import { TrustRecordState, type CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
   DuplicateAssetError,
@@ -30,6 +30,8 @@ export interface UploadAssetResult {
 
 @Injectable()
 export class UploadAssetUseCase {
+  private readonly logger = new Logger(UploadAssetUseCase.name);
+
   constructor(
     @Inject(DIGITAL_ASSET_REPOSITORY_PORT)
     private readonly repository: DigitalAssetRepositoryPort,
@@ -46,19 +48,21 @@ export class UploadAssetUseCase {
     // afterward by any other code path.
     const sha256 = createHash("sha256").update(params.buffer).digest("hex");
 
-    const storageKey = `${params.organizationId}/${sha256}`;
-
     // RF-012/INV-11: dedup lookup is scoped to organizationId — the same
     // hash in a different org is never a duplicate (handled naturally by
     // the repository's org-scoped query, not by special-casing here).
     const existing = await this.repository.findBySha256(params.organizationId, sha256);
-    if (existing) {
-      return this.toDuplicate(existing, storageKey);
+    // A discarded record does not block certifying the file again.
+    if (existing && existing.state !== TrustRecordState.DISCARDED) {
+      return this.toDuplicate(existing);
     }
 
     // INV-12: encrypt before the storage adapter ever sees the bytes —
     // storageRef points only at the ciphertext blob.
     const ciphertext = await this.encryption.encrypt(params.buffer);
+    // A key per upload: a simultaneous request for the same file can never
+    // overwrite or remove the copy that another record uses.
+    const storageKey = `${params.organizationId}/${sha256}-${randomUUID()}`;
     await this.storage.putObject({
       key: storageKey,
       body: ciphertext,
@@ -92,11 +96,23 @@ export class UploadAssetUseCase {
             },
             tx,
           );
+          if (ids.previousStorageRef) {
+            await this.storage.deleteObject(ids.previousStorageRef);
+          }
         },
       )
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
         // A concurrent request for the same file created the record first.
         if (err instanceof DuplicateAssetError) return null;
+        // The connection may fail after the commit, so check before removing.
+        const current = await this.repository
+          .findBySha256(params.organizationId, sha256)
+          .catch(() => undefined);
+        if (current === undefined) {
+          this.logger.error(`The copy ${storageKey} may be unused: its record could not be checked`);
+        } else if (current?.asset.storageRef !== storageKey) {
+          await this.removeUnusedCopy(storageKey);
+        }
         throw err;
       });
 
@@ -109,23 +125,22 @@ export class UploadAssetUseCase {
       };
     }
 
+    await this.removeUnusedCopy(storageKey);
     const winner = await this.repository.findBySha256(params.organizationId, sha256);
     if (!winner) {
       throw new DuplicateAssetError();
     }
-    return this.toDuplicate(winner, storageKey);
+    return this.toDuplicate(winner);
   }
 
-  private async toDuplicate(
-    existing: AssetWithDraftRecord,
-    storageKey: string,
-  ): Promise<UploadAssetResult> {
-    // A private record promises that Ancrux holds no copy (ADR-017). Checked
-    // on every duplicate, so a retry repairs a cleanup that failed. A full
-    // record uses this same key, so its copy must stay.
-    if (existing.asset.storageRef === null) {
-      await this.storage.deleteObject(storageKey);
-    }
+  /** Nothing refers to the copy, so failing to remove it must not hide the real outcome. */
+  private async removeUnusedCopy(storageKey: string): Promise<void> {
+    await this.storage.deleteObject(storageKey).catch((err: unknown) => {
+      this.logger.error(`Could not remove the unused copy ${storageKey}: ${String(err)}`);
+    });
+  }
+
+  private toDuplicate(existing: AssetWithDraftRecord): UploadAssetResult {
     return {
       assetId: existing.asset.id,
       trustRecordId: existing.trustRecordId,

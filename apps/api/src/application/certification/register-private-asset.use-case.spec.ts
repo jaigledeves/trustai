@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
+import { TrustRecordState } from "../../domain/trust-record.entity";
 import {
   DuplicateAssetError,
   type DigitalAssetRepositoryPort,
@@ -30,40 +31,48 @@ function buildAsset(): DigitalAsset {
   );
 }
 
-function buildRepository(existingMode: "full" | "private" | null = null) {
+function buildRepository(
+  existingMode: "full" | "private" | null = null,
+  state: TrustRecordState = TrustRecordState.DRAFT,
+) {
   return {
     findById: vi.fn(),
     findBySha256: vi
       .fn()
       .mockResolvedValue(
-        existingMode && { asset: buildAsset(), trustRecordId: "existing", mode: existingMode },
+        existingMode && { asset: buildAsset(), trustRecordId: "existing", mode: existingMode, state },
       ),
     createWithDraftRecord: vi
-      .fn()
-      .mockResolvedValue({ asset: buildAsset(), trustRecordId: "new", mode: "private" }),
+      .fn<DigitalAssetRepositoryPort["createWithDraftRecord"]>()
+      .mockResolvedValue({ asset: buildAsset(), trustRecordId: "new", mode: "private", state: TrustRecordState.DRAFT }),
   } satisfies DigitalAssetRepositoryPort;
 }
 
 describe("RegisterPrivateAssetUseCase", () => {
+  const storage = { putObject: vi.fn(), getObject: vi.fn(), deleteObject: vi.fn() };
+  beforeEach(() => {
+    storage.deleteObject.mockReset().mockResolvedValue(undefined);
+  });
+
   it("creates a private draft with no stored copy, no file name and no analysis job", async () => {
     const repository = buildRepository();
 
-    await expect(new RegisterPrivateAssetUseCase(repository).execute(PARAMS)).resolves.toEqual({
+    await expect(new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS)).resolves.toEqual({
       assetId: "asset-1",
       trustRecordId: "new",
       mode: "private",
       duplicate: false,
     });
-    // A single argument: no callback means nothing is enqueued.
-    expect(repository.createWithDraftRecord.mock.calls).toEqual([
-      [{ ...PARAMS, filename: null, storageRef: null, mode: "private" }],
-    ]);
+    expect(repository.createWithDraftRecord).toHaveBeenCalledWith(
+      { ...PARAMS, filename: null, storageRef: null, mode: "private" },
+      expect.any(Function),
+    );
   });
 
   it.each(["full", "private"] as const)("returns the existing %s record of the organization", async (mode) => {
     const repository = buildRepository(mode);
 
-    await expect(new RegisterPrivateAssetUseCase(repository).execute(PARAMS)).resolves.toEqual({
+    await expect(new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS)).resolves.toEqual({
       assetId: "asset-1",
       trustRecordId: "existing",
       mode,
@@ -78,7 +87,7 @@ describe("RegisterPrivateAssetUseCase", () => {
     repository.findBySha256.mockResolvedValueOnce(null);
     repository.createWithDraftRecord.mockRejectedValue(new DuplicateAssetError());
 
-    await expect(new RegisterPrivateAssetUseCase(repository).execute(PARAMS)).resolves.toMatchObject({
+    await expect(new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS)).resolves.toMatchObject({
       trustRecordId: "existing",
       mode: "full",
       duplicate: true,
@@ -89,6 +98,42 @@ describe("RegisterPrivateAssetUseCase", () => {
     const repository = buildRepository();
     repository.createWithDraftRecord.mockRejectedValue(new Error("database down"));
 
-    await expect(new RegisterPrivateAssetUseCase(repository).execute(PARAMS)).rejects.toThrow("database down");
+    await expect(new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS)).rejects.toThrow("database down");
+  });
+
+  const created = {
+    asset: buildAsset(),
+    trustRecordId: "new",
+    mode: "private",
+    state: TrustRecordState.DRAFT,
+  } as const;
+  /** Runs the callback as the real repository does, inside its transaction. */
+  const createOver = (previousStorageRef: string | null) => {
+    const repository = buildRepository("full", TrustRecordState.DISCARDED);
+    repository.createWithDraftRecord.mockImplementation(async (_params, onCreated) => {
+      await onCreated?.({ $queryRawUnsafe: vi.fn() }, { assetId: "asset-1", trustRecordId: "new", previousStorageRef });
+      return created;
+    });
+    return new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS);
+  };
+
+  it("starts a new record over a discarded one and removes its copy inside the transaction", async () => {
+    await expect(createOver("org-1/old-copy")).resolves.toMatchObject({
+      trustRecordId: "new",
+      mode: "private",
+      duplicate: false,
+    });
+    expect(storage.deleteObject.mock.calls).toEqual([["org-1/old-copy"]]);
+  });
+
+  it("creates no record when the copy cannot be removed", async () => {
+    storage.deleteObject.mockRejectedValue(new Error("storage down"));
+    await expect(createOver("org-1/old-copy")).rejects.toThrow("storage down");
+  });
+
+  it("does not touch the storage when there is no copy to replace", async () => {
+    await createOver(null);
+    await new RegisterPrivateAssetUseCase(buildRepository("full"), storage).execute(PARAMS);
+    expect(storage.deleteObject).not.toHaveBeenCalled();
   });
 });
