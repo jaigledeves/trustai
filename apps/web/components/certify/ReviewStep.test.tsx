@@ -35,6 +35,7 @@ function buildRecord(overrides: Partial<TrustRecordDetail> = {}): TrustRecordDet
   return {
     id: "tr-1",
     assetId: "asset-1",
+    mode: "full",
     state: "DRAFT",
     canonicalHash: null,
     versionNumber: 1,

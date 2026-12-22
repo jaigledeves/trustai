@@ -25,6 +25,7 @@ function pdfFile(name = "doc.pdf") {
 function baseResult(overrides: Partial<VerifyUploadResponse>): VerifyUploadResponse {
   return {
     verdict: "VALID",
+    mode: "full",
     documentIntegrity: true,
     chainAnchor: null,
     explanation: "server explanation",

@@ -38,6 +38,16 @@ export const verifyDictionary = {
     txHashLabel: "Transacción",
     anchorExplorerLinkLabel: "Ver transacción en el explorador",
     anchorNotAnchoredLabel: "Este registro todavía no fue anclado en la blockchain.",
+    /** The card describes the record alone: nobody has provided a file to compare yet. */
+    verdictMessages: {
+      VALID:
+        "El registro es coherente y está confirmado en la blockchain. Para saber si tu archivo es el certificado, compruébalo más abajo.",
+      PENDING_ANCHOR:
+        "El registro es coherente, pero su anclaje en la blockchain todavía está siendo procesado.",
+    },
+    privateBadge: "Certificación privada",
+    privateNote:
+      "Quien certificó este documento no envió el archivo: Ancrux solo registró su huella. Por eso no guarda una copia ni puede comprobar que fuera un PDF válido ni qué decía. Tu archivo tampoco se envía: lo comprueba tu navegador, más abajo.",
   },
   /**
    * Legal/compliance copy (spec: "Corrected eIDAS Disclaimer", ADR-009).

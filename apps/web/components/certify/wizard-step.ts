@@ -15,7 +15,7 @@ export interface WizardStepInfo {
 
 type WizardStepRecord = Pick<
   TrustRecordDetail,
-  "state" | "aiSummary" | "analysisFailureReason"
+  "state" | "mode" | "aiSummary" | "analysisFailureReason"
 >;
 
 /**
@@ -39,7 +39,7 @@ function resolveAnalysisStatus(record: WizardStepRecord): WizardStepStatus {
 function resolveReviewStatus(record: WizardStepRecord): WizardStepStatus {
   if (record.state === "DRAFT") {
     if (isAnalysisPending(record) || hasAnalysisFailed(record)) return "upcoming";
-    return record.aiSummary ? "current" : "upcoming";
+    return record.mode === "private" || record.aiSummary ? "current" : "upcoming";
   }
   if (record.state === "DISCARDED") return "upcoming";
   return "complete";
@@ -73,21 +73,28 @@ function resolveCertifiedStatus(record: WizardStepRecord): WizardStepStatus {
  * Pure phase -> step-index mapping (design.md "Phase → step-index
  * mapping", spec: "Five-Step Progress Indicator"). No new state machine or
  * backend field — reuses `isAnalysisPending`/`hasAnalysisFailed`, the same
- * predicates the DRAFT branch already renders against. Always returns
- * exactly 5 steps; failures render inline within the step that owns that
+ * predicates the DRAFT branch already renders against. A full record always
+ * has exactly 5 steps and a private one 4 (no analysis, ADR-017); failures render inline within the step that owns that
  * phase instead of growing the indicator.
  */
 export function resolveWizardSteps(record: WizardStepRecord): WizardStepInfo[] {
+  const { stepper } = certifyDictionary;
+  const isPrivate = record.mode === "private";
+  const analysisStep: WizardStepInfo = {
+    id: "analysis",
+    label: stepper.analysisLabel,
+    status: resolveAnalysisStatus(record),
+  };
   return [
-    { id: "upload", label: certifyDictionary.stepper.uploadLabel, status: "complete" },
     {
-      id: "analysis",
-      label: certifyDictionary.stepper.analysisLabel,
-      status: resolveAnalysisStatus(record),
+      id: "upload",
+      label: isPrivate ? stepper.fingerprintLabel : stepper.uploadLabel,
+      status: "complete",
     },
+    ...(isPrivate ? [] : [analysisStep]),
     {
       id: "review",
-      label: certifyDictionary.stepper.reviewLabel,
+      label: isPrivate ? stepper.confirmLabel : stepper.reviewLabel,
       status: resolveReviewStatus(record),
     },
     {

@@ -5,12 +5,13 @@ import { resolveWizardSteps } from "./wizard-step";
 
 type WizardRecordInput = Pick<
   TrustRecordDetail,
-  "state" | "aiSummary" | "analysisFailureReason"
+  "state" | "mode" | "aiSummary" | "analysisFailureReason"
 >;
 
 function record(overrides: Partial<WizardRecordInput>): WizardRecordInput {
   return {
     state: "DRAFT",
+    mode: "full",
     aiSummary: null,
     analysisFailureReason: null,
     ...overrides,
@@ -106,5 +107,26 @@ describe("resolveWizardSteps (spec: web-certify-flow)", () => {
 
     expect(steps).toHaveLength(5);
     expect(steps[3]!.status).toBe("error"); // anchor
+  });
+});
+
+describe("resolveWizardSteps for a private record (ADR-017)", () => {
+  it.each([
+    ["DRAFT", ["complete", "current", "upcoming", "upcoming"]],
+    ["READY", ["complete", "complete", "current", "upcoming"]],
+    ["ANCHORING", ["complete", "complete", "current", "upcoming"]],
+    ["FAILED", ["complete", "complete", "error", "upcoming"]],
+    ["CERTIFIED", ["complete", "complete", "complete", "complete"]],
+    ["DISCARDED", ["complete", "upcoming", "upcoming", "upcoming"]],
+  ] as const)("%s has no analysis step", (state, statuses) => {
+    const steps = resolveWizardSteps(record({ state, mode: "private" }));
+
+    expect(steps.map((step) => step.label)).toEqual([
+      certifyDictionary.stepper.fingerprintLabel,
+      certifyDictionary.stepper.confirmLabel,
+      certifyDictionary.stepper.anchorLabel,
+      certifyDictionary.stepper.certifiedLabel,
+    ]);
+    expect(steps.map((step) => step.status)).toEqual(statuses);
   });
 });

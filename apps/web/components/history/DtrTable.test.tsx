@@ -12,6 +12,7 @@ describe("DtrTable (spec: web-history — Org-Scoped DTR List)", () => {
           {
             id: "tr-1",
             state: "CERTIFIED",
+            mode: "full",
             filename: "doc1.pdf",
             aiClassification: "Contrato",
             createdAt: "2026-01-01T00:00:00.000Z",
@@ -19,6 +20,7 @@ describe("DtrTable (spec: web-history — Org-Scoped DTR List)", () => {
           {
             id: "tr-2",
             state: "DRAFT",
+            mode: "full",
             filename: null,
             aiClassification: null,
             createdAt: "2026-01-02T00:00:00.000Z",
@@ -45,6 +47,7 @@ describe("DtrTable (spec: web-history — Org-Scoped DTR List)", () => {
           {
             id: "tr-1",
             state: "CERTIFIED",
+            mode: "full",
             filename: "informe-anual.pdf",
             aiClassification: "Informe",
             createdAt: "2026-01-01T00:00:00.000Z",
@@ -66,6 +69,7 @@ describe("DtrTable (spec: web-history — Org-Scoped DTR List)", () => {
           {
             id: "tr-2",
             state: "DRAFT",
+            mode: "full",
             filename: null,
             aiClassification: null,
             createdAt: "2026-01-02T00:00:00.000Z",
@@ -88,6 +92,7 @@ describe("DtrTable (spec: web-history — Org-Scoped DTR List)", () => {
           {
             id: "tr-2",
             state: "DRAFT",
+            mode: "full",
             filename: "borrador.pdf",
             aiClassification: null,
             createdAt: "2026-01-02T00:00:00.000Z",
@@ -133,5 +138,31 @@ describe("DtrTable (spec: web-history — Org-Scoped DTR List)", () => {
 
     expect(screen.getByText(historyDictionary.list.emptyState)).toBeInTheDocument();
     expect(screen.queryByText(historyDictionary.list.noMatches)).not.toBeInTheDocument();
+  });
+});
+
+describe("DtrTable private records (ADR-017)", () => {
+  it("tells a private record apart from one without a file name or still unclassified", () => {
+    render(
+      <DtrTable
+        total={1}
+        items={[
+          {
+            id: "23b34471-d804-4836-8c91-a0871b20095e",
+            state: "DRAFT",
+            mode: "private",
+            filename: null,
+            aiClassification: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: /^Documento privado 23b34471-d804-4836-8c91-a0871b20095e$/ }),
+    ).toHaveAttribute("href", "/dtrs/23b34471-d804-4836-8c91-a0871b20095e");
+    expect(screen.getByText(historyDictionary.list.classificationPrivate)).toBeInTheDocument();
+    expect(screen.queryByText(historyDictionary.list.classificationPending)).not.toBeInTheDocument();
   });
 });

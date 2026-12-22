@@ -67,6 +67,11 @@ export function DtrDetailCard({ record }: DtrDetailCardProps) {
 
           <dl className="flex flex-col gap-4 border-t border-border pt-4 text-sm">
             <div>
+              <dt className={labelClassName}>{historyDictionary.detail.modeLabel}</dt>
+              <dd className="mt-1.5">{historyDictionary.modes[record.mode]}</dd>
+            </div>
+
+            <div>
               <dt className={labelClassName}>
                 {historyDictionary.detail.canonicalHashLabel}
               </dt>
@@ -138,7 +143,11 @@ export function DtrDetailCard({ record }: DtrDetailCardProps) {
                 ) : null}
               </dl>
             ) : (
-              <p className="text-muted-foreground">{historyDictionary.detail.aiPending}</p>
+              <p className="text-muted-foreground text-pretty">
+                {record.mode === "private"
+                  ? historyDictionary.detail.privateNote
+                  : historyDictionary.detail.aiPending}
+              </p>
             )}
           </div>
 

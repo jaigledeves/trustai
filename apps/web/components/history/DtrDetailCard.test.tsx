@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { glossaryDictionary } from "../../dictionaries/es/glossary";
+import { historyDictionary } from "../../dictionaries/es/history";
 import type { TrustRecordDetail } from "../../lib/api/types";
 import { DtrDetailCard } from "./DtrDetailCard";
 
@@ -9,6 +10,7 @@ function baseRecord(overrides: Partial<TrustRecordDetail> = {}): TrustRecordDeta
   return {
     id: "tr-1",
     assetId: "a-1",
+    mode: "full",
     state: "CERTIFIED",
     canonicalHash: "a".repeat(64),
     versionNumber: 1,
@@ -113,5 +115,24 @@ describe("DtrDetailCard (spec: web-history — DTR Detail View)", () => {
     await user.click(trigger);
 
     expect(screen.getByText(glossaryDictionary.anclar.definition)).toBeInTheDocument();
+  });
+});
+
+describe("DtrDetailCard certification mode (ADR-017)", () => {
+  it("explains that a private record has no analysis and no copy", () => {
+    render(
+      <DtrDetailCard
+        record={baseRecord({ mode: "private", aiSummary: null, aiClassification: null, aiLanguage: null })}
+      />,
+    );
+
+    expect(screen.getByText(historyDictionary.modes.private)).toBeInTheDocument();
+    expect(screen.getByText(historyDictionary.detail.privateNote)).toBeInTheDocument();
+    expect(screen.queryByText(historyDictionary.detail.aiPending)).not.toBeInTheDocument();
+  });
+
+  it("names the full mode too", () => {
+    render(<DtrDetailCard record={baseRecord()} />);
+    expect(screen.getByText(historyDictionary.modes.full)).toBeInTheDocument();
   });
 });

@@ -25,6 +25,7 @@ function buildRecord(overrides: Partial<TrustRecordDetail> = {}): TrustRecordDet
   return {
     id: "tr-1",
     assetId: "asset-1",
+    mode: "full",
     state: "DRAFT",
     canonicalHash: null,
     versionNumber: 1,
@@ -327,5 +328,46 @@ describe("CertifyWizard (spec: web-certify-flow — Terminal-State Exit CTAs, DI
       name: certifyDictionary.discard.backToListAction,
     });
     expect(backToList.some((link) => link.getAttribute("href") === "/dtrs")).toBe(true);
+  });
+});
+
+describe("CertifyWizard for a private record (ADR-017)", () => {
+  const privateDraft = () =>
+    buildRecord({
+      mode: "private",
+      asset: { filename: null, sizeBytes: 204_800, uploadedAt: "2026-01-01T00:00:00.000Z" },
+    });
+
+  it("goes straight to confirming, with no analysis, and states what Ancrux cannot do", () => {
+    renderWizard(privateDraft());
+
+    for (const text of certifyDictionary.privateMode.limits) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(screen.getByText(certifyDictionary.documentContext.privateLabel)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: certifyDictionary.confirm.submit })).toBeEnabled();
+    expect(screen.queryByText(certifyDictionary.review.analysisInProgress)).not.toBeInTheDocument();
+    expect(screen.queryByText(certifyDictionary.review.title)).not.toBeInTheDocument();
+  });
+
+  it("does not blame the analysis when the confirmation is rejected", async () => {
+    server.use(
+      http.post("http://localhost:3000/api/backend/trust-records/tr-1/confirm", () =>
+        HttpResponse.json({ status: 409, message: "changed" }, { status: 409 }),
+      ),
+    );
+    renderWizard(privateDraft());
+
+    await userEvent.setup().click(screen.getByRole("button", { name: certifyDictionary.confirm.submit }));
+
+    expect(await screen.findByText(certifyDictionary.privateMode.confirmConflict)).toBeInTheDocument();
+    expect(screen.queryByText(certifyDictionary.confirm.errorGeneric)).not.toBeInTheDocument();
+  });
+
+  it("does not mention an analysis when it explains the fingerprint", () => {
+    renderWizard({ ...privateDraft(), state: "READY", canonicalHash: "b".repeat(64) });
+
+    expect(screen.getByText(certifyDictionary.privateMode.frozenHashDisclosure)).toBeInTheDocument();
+    expect(screen.queryByText(certifyDictionary.confirm.frozenHashDisclosure)).not.toBeInTheDocument();
   });
 });

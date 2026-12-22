@@ -15,6 +15,8 @@ export const historyDictionary = {
     columnState: "Estado",
     columnCreatedAt: "Fecha de creación",
     classificationPending: "Sin clasificar",
+    classificationPrivate: "Sin análisis",
+    privateDocument: "Documento privado",
     emptyState: "Todavía no certificaste ningún documento.",
     emptyStateCta: "Certificar mi primer documento",
     searchLabel: "Buscar por documento",
@@ -30,6 +32,9 @@ export const historyDictionary = {
   detail: {
     title: "Detalle del DTR",
     stateLabel: "Estado",
+    modeLabel: "Modo de certificación",
+    privateNote:
+      "Ancrux solo recibió la huella, el tamaño y el tipo del archivo: no hay análisis de IA ni copia. Conserva el original sin cambios: lo necesitarás para verificarlo.",
     canonicalHashLabel: "Huella del registro",
     canonicalHashPending: "Todavía no se generó (el documento no fue confirmado).",
     aiSummaryLabel: "Resumen",
@@ -39,6 +44,11 @@ export const historyDictionary = {
     anchorTitle: "Anclaje en blockchain",
     anchorNotAnchored: "Este documento todavía no fue anclado en la blockchain.",
     anchorExplorerLinkLabel: "Ver transacción en el explorador",
+  },
+  /** Mirrors `CertificationMode` (lib/api/types.ts) 1:1. */
+  modes: {
+    full: "Completa",
+    private: "Privada",
   },
   publicShare: {
     title: "Verificación pública",

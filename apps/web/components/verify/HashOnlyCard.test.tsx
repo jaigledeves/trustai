@@ -34,7 +34,10 @@ describe("HashOnlyCard (spec: web-public-verify — Hash-Only Card Without Analy
     render(jsx);
 
     expect(screen.getByText("Válido")).toBeInTheDocument();
-    expect(screen.getByText(verifyDictionary.verdicts.VALID.message)).toBeInTheDocument();
+    // Nobody has uploaded a file yet, so the card must not say that one matches.
+    expect(screen.getByText(verifyDictionary.landing.verdictMessages.VALID)).toBeInTheDocument();
+    expect(screen.queryByText(verifyDictionary.verdicts.VALID.message)).not.toBeInTheDocument();
+    expect(screen.queryByText(verifyDictionary.landing.privateBadge)).not.toBeInTheDocument();
     expect(screen.getByText(verifyDictionary.legal.disclaimerLabel)).toBeInTheDocument();
     // Plain-language summary + network note are visible by default (spec:
     // web-public-verify — "Plain-Language Summary Visible by Default").
@@ -173,6 +176,25 @@ describe("HashOnlyCard (spec: web-public-verify — Hash-Only Card Without Analy
     render(errorJsx);
     const errorTitle = screen.getByText(verifyDictionary.verdicts.ASSET_MISMATCH.title);
     expect(errorTitle.className).toMatch(/text-destructive/);
+  });
+
+  it("tells the visitor that Ancrux never received the file of a private record (ADR-017)", async () => {
+    server.use(
+      http.get(`${BASE_URL}/public/verify/rec-private`, () =>
+        HttpResponse.json({
+          verdict: "VALID",
+          mode: "private",
+          documentIntegrity: true,
+          chainAnchor: null,
+          verifiedAt: "2026-07-09T12:30:00.000Z",
+        }),
+      ),
+    );
+
+    render(await HashOnlyCard({ id: "rec-private" }));
+
+    expect(screen.getByText(verifyDictionary.landing.privateBadge)).toBeInTheDocument();
+    expect(screen.getByText(verifyDictionary.landing.privateNote)).toBeInTheDocument();
   });
 
   it("renders notFound() for an unknown id on GET (never a silent empty card)", async () => {

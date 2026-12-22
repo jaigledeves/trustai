@@ -1,8 +1,9 @@
 import { certifyDictionary } from "../../dictionaries/es/certify";
-import type { TrustRecordAssetDetail } from "../../lib/api/types";
+import type { CertificationMode, TrustRecordAssetDetail } from "../../lib/api/types";
 
 interface DocumentContextHeaderProps {
   asset: TrustRecordAssetDetail;
+  mode?: CertificationMode;
 }
 
 const KB = 1024;
@@ -31,18 +32,21 @@ function formatUploadedAt(iso: string): string {
  * web-certify-flow — "Persistent Document Context"). Presentational only
  * (design.md "Component decomposition") — `filename`/`sizeBytes`/`uploadedAt`
  * come straight from `TrustRecordDetail.asset`, never null itself, but
- * `filename` can be `null` for a legacy asset, hence the fallback label.
+ * `filename` can be `null` for a legacy asset, hence the fallback label, and
+ * always is for a private one (ADR-017).
  */
-export function DocumentContextHeader({ asset }: DocumentContextHeaderProps) {
+export function DocumentContextHeader({ asset, mode = "full" }: DocumentContextHeaderProps) {
+  const t = certifyDictionary.documentContext;
+  const isPrivate = mode === "private";
   return (
     <div className="flex flex-col gap-1 border-b border-border pb-3 text-sm">
       <p className="font-medium">
-        {asset.filename ?? certifyDictionary.documentContext.filenameFallback}
+        {asset.filename ?? (isPrivate ? t.privateLabel : t.filenameFallback)}
       </p>
       <p className="text-xs text-muted-foreground">
-        {certifyDictionary.documentContext.sizeLabel}: {formatSizeBytes(asset.sizeBytes)}
+        {t.sizeLabel}: {formatSizeBytes(asset.sizeBytes)}
         {" · "}
-        {certifyDictionary.documentContext.uploadedAtLabel}: {formatUploadedAt(asset.uploadedAt)}
+        {isPrivate ? t.registeredAtLabel : t.uploadedAtLabel}: {formatUploadedAt(asset.uploadedAt)}
       </p>
     </div>
   );

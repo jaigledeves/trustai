@@ -1,9 +1,9 @@
-import { Check, ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, ExternalLink, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import { glossaryDictionary } from "../../dictionaries/es/glossary";
 import { verifyDictionary } from "../../dictionaries/es/verify";
 import { getVerifyHash, NotFoundError } from "../../lib/api/public-verify-client";
-import type { VerifyHashResponse } from "../../lib/api/types";
+import type { VerifyHashResponse, VerifyVerdict } from "../../lib/api/types";
 import { truncateId } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { classifyVerdict } from "../../lib/verify/verdict";
@@ -39,6 +39,9 @@ export async function HashOnlyCard({ id }: HashOnlyCardProps) {
   const result = await fetchHash(id);
   const t = verifyDictionary.landing;
   const verdictCopy = verifyDictionary.verdicts[result.verdict];
+  // The upload verdicts speak of "the file you uploaded", and there is none here.
+  const recordMessages: Partial<Record<VerifyVerdict, string>> = t.verdictMessages;
+  const message = recordMessages[result.verdict] ?? verdictCopy.message;
   const severity = classifyVerdict(result.verdict);
   const anchored = Boolean(result.chainAnchor?.anchored);
 
@@ -59,7 +62,17 @@ export async function HashOnlyCard({ id }: HashOnlyCardProps) {
       <h2 className={cn("mt-5 text-2xl font-semibold", VERDICT_TITLE_COLOR[severity])}>
         {verdictCopy.title}
       </h2>
-      <p className="mt-1 text-pretty">{verdictCopy.message}</p>
+      <p className="mt-1 text-pretty">{message}</p>
+
+      {result.mode === "private" ? (
+        <div className="mt-5 rounded-xl border border-border bg-muted/40 p-4 text-sm">
+          <p className="flex items-center gap-1.5 font-medium">
+            <Lock className="size-4" aria-hidden="true" />
+            {t.privateBadge}
+          </p>
+          <p className="mt-1 text-muted-foreground text-pretty">{t.privateNote}</p>
+        </div>
+      ) : null}
 
       <div
         className={cn(

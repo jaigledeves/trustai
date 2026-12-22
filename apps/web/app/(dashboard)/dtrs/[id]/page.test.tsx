@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
+import { certifyDictionary } from "../../../../dictionaries/es/certify";
 import { server } from "../../../../test/msw/server";
 import type { TrustRecordDetail, TrustRecordState } from "../../../../lib/api/types";
 
@@ -24,6 +25,7 @@ function buildRecord(state: TrustRecordState): TrustRecordDetail {
   return {
     id: "rec-1",
     assetId: "asset-1",
+    mode: "full",
     state,
     canonicalHash: state === "DRAFT" ? null : "a".repeat(64),
     versionNumber: 1,
@@ -50,11 +52,11 @@ function stubRecord(record: TrustRecordDetail) {
   );
 }
 
-async function renderPage(id: string) {
+async function renderPage(id: string, notice?: string) {
   render(
     await DtrDetailPage({
       params: Promise.resolve({ id }),
-      searchParams: Promise.resolve({}),
+      searchParams: Promise.resolve(notice ? { notice } : {}),
     }),
   );
 }
@@ -100,5 +102,25 @@ describe("DtrDetailPage (spec: web-history — DTR Detail View, cross-org 404)",
 
     expect(screen.getByText("WIZARD_ISLAND")).toBeInTheDocument();
     expect(screen.queryByText("DETAIL_CARD")).not.toBeInTheDocument();
+  });
+});
+
+describe("DtrDetailPage duplicate notice (RF-012)", () => {
+  it.each(["DRAFT", "CERTIFIED"] as const)("explains why a %s record opened instead of a new one", async (state) => {
+    stubRecord(buildRecord(state));
+    await renderPage("rec-1", "duplicate");
+    expect(screen.getByText(certifyDictionary.upload.duplicateNotice)).toBeInTheDocument();
+  });
+
+  it("says that the existing record has the other mode", async () => {
+    stubRecord(buildRecord("CERTIFIED"));
+    await renderPage("rec-1", "duplicate-other-mode");
+    expect(screen.getByText(certifyDictionary.upload.duplicateOtherModeNotice)).toBeInTheDocument();
+  });
+
+  it("ignores an unknown notice", async () => {
+    stubRecord(buildRecord("DRAFT"));
+    await renderPage("rec-1", "anything");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
