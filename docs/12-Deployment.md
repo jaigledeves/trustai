@@ -58,6 +58,7 @@ serverless.
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | si `openai` | Solo si `AI_ADAPTER=openai`. |
 | `PUBLIC_VERIFICATION_ENABLED` | no | `true` para habilitar UC-02 (verificación pública). |
 | `PUBLIC_VERIFY_GET_THROTTLE_LIMIT` / `..._POST_...` | no | Rate limits del endpoint público. |
+| `NOTIFICATION_LOG_TOKENS` | no | Solo para desarrollo local: con el valor exacto `true`, la API escribe en el log los tokens de verificación y de restablecimiento. **No definir nunca en un despliegue**: quien lea esos logs podría tomar cuentas. |
 | `AUTH_THROTTLE_LIMIT` | no | Intentos por minuto y por cuenta (email) en `POST /auth/login` y `POST /auth/forgot-password` (default 5). Frena la fuerza bruta contra una cuenta concreta. Este límite por cuenta se aplica además del límite global por IP (`THROTTLE_LIMIT`), no lo reemplaza. Un valor vacío, no entero o menor que 1 se ignora y se usa 5. |
 | `MAX_UPLOAD_BYTES` | no | Tamaño máximo en bytes de un archivo subido a `POST /assets` y `POST /public/verify/:id` (default `10485760`, 10 MB). Por encima responde **413**. Se lee una vez al arrancar; un valor vacío, no entero o menor que 1 se ignora y se usa el default. Ver [Límites de subida](#límites-de-subida). |
 
@@ -119,10 +120,37 @@ para sus scripts inline de arranque e hidratación, por lo que la CSP del web no
 frena scripts inline inyectados. `'unsafe-eval'` solo se añade en desarrollo
 (`next dev`). Una CSP con nonce por petición queda como paso posterior.
 
+## Dar acceso a una cuenta
+
+Mientras no haya un proveedor de email, quien gestiona el piloto activa las
+cuentas a mano, contra la base de datos y sin pasar por los logs:
+
+```powershell
+$env:DATABASE_URL = Read-Host "DATABASE_URL" -MaskInput
+$env:WEB_BASE_URL = "https://ancrux.vercel.app"
+pnpm --filter @trustai/dtr-core build
+pnpm --filter @trustai/api build
+pnpm --filter @trustai/api account pending
+pnpm --filter @trustai/api account activate persona@example.com
+pnpm --filter @trustai/api account reset-link persona@example.com
+Remove-Item Env:DATABASE_URL, Env:WEB_BASE_URL
+```
+
+| Comando | Efecto |
+|---|---|
+| `pending` | Lista las cuentas sin activar |
+| `activate <email>` | Activa la cuenta con la contraseña elegida al registrarse |
+| `reset-link <email>` | Muestra en la terminal un enlace de un solo uso, válido 24 h, para elegir otra contraseña; al usarlo, la cuenta también queda activada |
+
+El registro no comprueba quién es el dueño del email. Antes de usar
+`activate`, confirmar con la persona que fue ella quien creó la cuenta. Si hay
+dudas, usar `reset-link` y enviarle el enlace por un canal de confianza: así
+la contraseña anterior deja de servir.
+
 ## Usuario de prueba (demo para el revisor)
 
-El adaptador de notificación en el MVP (`StubNotificationAdapter`) solo
-escribe el token de verificación en los logs, no envía un email real. Para
+El adaptador de notificación en el MVP (`StubNotificationAdapter`) no envía
+emails ni escribe los tokens en los logs. Para
 que un revisor pueda entrar sin ese paso, se siembra una cuenta ya
 verificada con:
 
