@@ -86,7 +86,7 @@ export const landingDictionary = {
     technicalDetailLabel: "Ver el detalle técnico",
     technicalDetail: {
       intro:
-        "Cada certificación produce un DTR: un registro estructurado y versionado (esquema dtr-2).",
+        "Cada certificación produce un DTR: un registro estructurado y versionado (esquema dtr-3).",
       items: [
         {
           term: "Cifrado en reposo",
@@ -110,7 +110,7 @@ export const landingDictionary = {
         },
         {
           term: "Verificable de forma independiente",
-          desc: "dtr-core es una librería abierta (MIT), sin framework. En un registro reciente (dtr-2), cualquiera puede recalcular los hashes en su navegador o con la herramienta de línea de comandos ancrux-verify y consultar el anclaje directamente en el contrato, sin confiar en nosotros.",
+          desc: "dtr-core es una librería abierta (MIT), sin framework. En un registro reciente (dtr-2 o posterior), cualquiera puede recalcular los hashes en su navegador o con la herramienta de línea de comandos ancrux-verify y consultar el anclaje directamente en el contrato, sin confiar en nosotros.",
         },
       ],
       contractLinkLabel: "Ver contrato en Basescan",

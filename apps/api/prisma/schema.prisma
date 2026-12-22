@@ -18,6 +18,11 @@ enum AssetStatus {
   DELETED
 }
 
+enum CertificationMode {
+  FULL
+  PRIVATE
+}
+
 enum TrustRecordState {
   DRAFT
   READY
@@ -87,7 +92,8 @@ model DigitalAsset {
   mimeType        String
   sizeBytes       Int
   filename        String?
-  storageRef      String
+  // Null for private certifications: the file never reaches the server (ADR-017).
+  storageRef      String?
   status          AssetStatus @default(PENDING)
   organizationId  String
   createdByUserId String
@@ -103,6 +109,9 @@ model DigitalAsset {
 model TrustRecord {
   id               String           @id @default(uuid())
   schemaVersion    String
+  mode             CertificationMode @default(FULL)
+  // dtr-3: random salt inside the enrichment hash. Never published (ADR-017).
+  enrichmentSalt   String?
   assetId          String
   assetHash        String
   canonicalHash    String?

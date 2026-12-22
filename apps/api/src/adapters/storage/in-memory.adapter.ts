@@ -20,4 +20,8 @@ export class InMemoryStorageAdapter implements StoragePort {
     }
     return Buffer.from(object);
   }
+
+  async deleteObject(key: string): Promise<void> {
+    this.objects.delete(key);
+  }
 }

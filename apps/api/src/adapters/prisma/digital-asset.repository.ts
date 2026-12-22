@@ -1,19 +1,22 @@
 import { Injectable } from "@nestjs/common";
-import type { DigitalAsset as PrismaDigitalAsset } from "@prisma/client";
-import { DTR_SCHEMA_VERSION_V2 } from "@trustai/dtr-core";
+import { Prisma, type DigitalAsset as PrismaDigitalAsset } from "@prisma/client";
+import { DTR_SCHEMA_VERSION_V3 } from "@trustai/dtr-core";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
-import type {
-  AssetWithDraftRecord,
-  DigitalAssetRepositoryPort,
+import {
+  DuplicateAssetError,
+  type AssetWithDraftRecord,
+  type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
+import type { CertificationMode } from "../../domain/trust-record.entity";
 import type { TransactionHandle } from "../../ports/queue.port";
+import { toDomainMode, toPrismaMode } from "./certification-mode";
 import { PrismaService } from "./prisma.service";
 
 /**
- * Schema version stamped on every NEW Trust Record (ADR-015). Existing rows
+ * Schema version stamped on every NEW Trust Record (ADR-017). Existing rows
  * keep their stored schemaVersion and are rebuilt and verified as such.
  */
-export const EMITTED_DTR_SCHEMA_VERSION = DTR_SCHEMA_VERSION_V2;
+export const EMITTED_DTR_SCHEMA_VERSION = DTR_SCHEMA_VERSION_V3;
 
 @Injectable()
 export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort {
@@ -44,6 +47,7 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
     return {
       asset: this.toDomain(record),
       trustRecordId: record.trustRecords[0]!.id,
+      mode: toDomainMode(record.trustRecords[0]!.mode),
     };
   }
 
@@ -53,7 +57,8 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
       mimeType: string;
       sizeBytes: number;
       filename: string | null;
-      storageRef: string;
+      storageRef: string | null;
+      mode: CertificationMode;
       organizationId: string;
       createdByUserId: string;
     },
@@ -63,25 +68,34 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
     ) => Promise<void>,
   ): Promise<AssetWithDraftRecord> {
     const [assetRecord, trustRecord] = await this.prisma.$transaction(async (tx) => {
-      // Bytes are already hashed, encrypted, and durably stored by the time
-      // this runs (UploadAssetUseCase), so the asset is created directly as
-      // READY — there is no further async processing step in this slice.
-      const asset = await tx.digitalAsset.create({
-        data: {
-          sha256: params.sha256,
-          mimeType: params.mimeType,
-          sizeBytes: params.sizeBytes,
-          filename: params.filename,
-          storageRef: params.storageRef,
-          status: "READY",
-          organizationId: params.organizationId,
-          createdByUserId: params.createdByUserId,
-        },
-      });
+      // Uploaded bytes are already hashed, encrypted, and durably stored by
+      // the time this runs, and a private asset has none (ADR-017), so the
+      // asset is created directly as READY.
+      const asset = await tx.digitalAsset
+        .create({
+          data: {
+            sha256: params.sha256,
+            mimeType: params.mimeType,
+            sizeBytes: params.sizeBytes,
+            filename: params.filename,
+            storageRef: params.storageRef,
+            status: "READY",
+            organizationId: params.organizationId,
+            createdByUserId: params.createdByUserId,
+          },
+        })
+        .catch((err: unknown) => {
+          // The only unique constraint on this insert is (organizationId, sha256).
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+            throw new DuplicateAssetError();
+          }
+          throw err;
+        });
 
       const draftTrustRecord = await tx.trustRecord.create({
         data: {
           schemaVersion: EMITTED_DTR_SCHEMA_VERSION,
+          mode: toPrismaMode(params.mode),
           assetId: asset.id,
           assetHash: params.sha256,
           state: "DRAFT",
@@ -105,6 +119,7 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
     return {
       asset: this.toDomain(assetRecord),
       trustRecordId: trustRecord.id,
+      mode: toDomainMode(trustRecord.mode),
     };
   }
 

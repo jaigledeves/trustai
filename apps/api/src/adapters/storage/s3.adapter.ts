@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   NoSuchKey,
   S3Client,
@@ -59,6 +60,10 @@ export class S3StorageAdapter implements StoragePort {
         ContentType: params.contentType,
       }),
     );
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 
   async getObject(key: string): Promise<Buffer> {

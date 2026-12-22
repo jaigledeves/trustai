@@ -94,6 +94,10 @@ export class AnalyzeDocumentHandler {
       throw new Error(`DigitalAsset not found: ${payload.assetId}`);
     }
 
+    if (asset.storageRef === null) {
+      throw new Error(`DigitalAsset has no stored copy to analyze: ${payload.assetId}`);
+    }
+
     const encryptedBytes = await this.storage.getObject(asset.storageRef);
     const plaintextBytes = await this.encryption.decrypt(encryptedBytes);
 

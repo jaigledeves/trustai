@@ -2,7 +2,9 @@ import { Logger } from "@nestjs/common";
 import {
   BASE_SEPOLIA_ANCHOR_REGISTRY,
   ProofPackageV1Schema,
+  computeAnchoredHash,
   computeDtr2Hashes,
+  parseAnyTrustRecord,
   sha256Hex,
   verifyProofPackageAgainstFile,
   type Dtr2Hashes,
@@ -16,6 +18,7 @@ import type {
   TrustRecordWithAssetAndAnchor,
 } from "../../ports/trust-record-repository.port";
 import { GetProofPackageUseCase } from "./get-proof-package.use-case";
+import { buildStoredRecordCandidate } from "./stored-record-candidate";
 
 const ISSUED_AT = "2026-07-05T18:30:00.000Z";
 const FILE_BYTES = new TextEncoder().encode("proof package fixture");
@@ -249,5 +252,27 @@ describe("GetProofPackageUseCase", () => {
     await expect(useCaseReturning(found).execute("trust-record-1")).resolves.toEqual({
       status: "unavailable",
     });
+  });
+
+  it.each(["full", "private"] as const)("builds an ancrux-proof-2 package for a %s dtr-3 record", async (mode) => {
+    const salt = "0123456789abcdef".repeat(4);
+    const stored = buildFound({ schemaVersion: "dtr-3", mode, enrichmentSalt: salt });
+    const parsed = parseAnyTrustRecord(buildStoredRecordCandidate(stored));
+    if (!parsed.ok) throw new Error(parsed.issues.join("; "));
+    const canonicalHash = await computeAnchoredHash(parsed.record);
+    const found = { ...stored, trustRecord: withOverrides(stored.trustRecord, { canonicalHash }) };
+
+    const result = await useCaseReturning(found).execute("trust-record-1");
+
+    if (result.status !== "ok") throw new Error(result.status);
+    expect(result.proof).toMatchObject({ format: "ancrux-proof-2", dtr: { schemaVersion: "dtr-3", mode } });
+    expect(JSON.stringify(result)).not.toContain(salt);
+    await expect(
+      verifyProofPackageAgainstFile(result.proof, {
+        sha256: fileSha256,
+        mimeType: "application/pdf",
+        sizeBytes: FILE_BYTES.length,
+      }),
+    ).resolves.toMatchObject({ status: "verified", anchorHash: canonicalHash });
   });
 });

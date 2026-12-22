@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -5,6 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/adapters/prisma/prisma.service";
 import { AppModule } from "../src/app.module";
+import { STORAGE_PORT, type StoragePort } from "../src/ports/storage.port";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "../src/modules/uploads/upload-limits";
 import { NOTIFICATION_PORT } from "../src/ports/notification.port";
 import { isDatabaseAvailable } from "./utils/db-availability";
@@ -103,8 +105,8 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       });
       expect(trustRecordRow?.state).toBe("DRAFT");
       expect(trustRecordRow?.assetId).toBe(response.body.assetId);
-      // ADR-015: new records are emitted as dtr-2.
-      expect(trustRecordRow?.schemaVersion).toBe("dtr-2");
+      // ADR-017: new records are emitted as dtr-3.
+      expect(trustRecordRow?.schemaVersion).toBe("dtr-3");
     });
 
     it("S-ASSET-2: non-PDF upload is rejected with 400", async () => {
@@ -203,6 +205,7 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       expect(secondRes.body).toEqual({
         assetId: firstRes.body.assetId,
         trustRecordId: firstRes.body.trustRecordId,
+        mode: "full",
         duplicate: true,
       });
 
@@ -287,5 +290,40 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       // analyze-document nor called the OpenAI adapter either.
       expect(assetCount).toBe(successCount);
     });
+
+    it("S-ASSET-PRIVATE-RACE: concurrent upload and private requests share one record, and a private one keeps no copy (ADR-017)", async () => {
+      const storage = app.get<StoragePort>(STORAGE_PORT, { strict: false });
+      // supertest closes a server it started itself after each response, which
+      // would reset the other concurrent requests.
+      await app.listen(0);
+
+      await Promise.all(
+        Array.from({ length: 8 }, async (_unused, i) => {
+          const user = await createAuthenticatedUser(`asset-race-${i}`);
+          const pdfBytes = Buffer.from(`%PDF-1.4 race ${Date.now()}-${Math.random()}`);
+          const sha256 = createHash("sha256").update(pdfBytes).digest("hex");
+          const auth = `Bearer ${user.accessToken}`;
+          const [upload, registered] = await Promise.all([
+            request(app.getHttpServer())
+              .post("/assets")
+              .set("Authorization", auth)
+              .attach("file", pdfBytes, { filename: "race.pdf", contentType: "application/pdf" }),
+            request(app.getHttpServer())
+              .post("/assets/private")
+              .set("Authorization", auth)
+              .send({ sha256, mimeType: "application/pdf", sizeBytes: pdfBytes.length }),
+          ]);
+
+          expect([upload.status, registered.status]).toEqual([201, 201]);
+          expect(upload.body.trustRecordId).toBe(registered.body.trustRecordId);
+          expect(upload.body.mode).toBe(registered.body.mode);
+          const stored = await storage.getObject(`${user.organizationId}/${sha256}`).then(
+            () => true,
+            () => false,
+          );
+          expect(stored).toBe(upload.body.mode === "full");
+        }),
+      );
+    }, 30_000);
   },
 );

@@ -1,4 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
+import { CERTIFICATION_MODES, type CertificationMode } from "../../../domain/trust-record.entity";
 import type { VerificationAttemptVerdict } from "../../../ports/verification-attempt-repository.port";
 
 const VERDICT_VALUES: readonly VerificationAttemptVerdict[] = [
@@ -43,6 +44,13 @@ export class ChainAnchorResponseDto {
 export class VerifyHashResponseDto {
   @ApiProperty({ enum: VERDICT_VALUES })
   verdict!: VerificationAttemptVerdict;
+
+  @ApiProperty({
+    enum: CERTIFICATION_MODES,
+    nullable: true,
+    description: "Null when the id did not resolve to a record. A private record is not verified by upload (ADR-017).",
+  })
+  mode!: CertificationMode | null;
 
   @ApiProperty({
     description:

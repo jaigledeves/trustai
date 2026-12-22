@@ -1,5 +1,9 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { TrustRecordState } from "../../../domain/trust-record.entity";
+import {
+  CERTIFICATION_MODES,
+  TrustRecordState,
+  type CertificationMode,
+} from "../../../domain/trust-record.entity";
 
 /**
  * web-history (Phase 2 companion slice): list-view fields only — no anchor
@@ -12,6 +16,9 @@ export class TrustRecordListItemDto {
 
   @ApiProperty({ enum: TrustRecordState })
   state!: TrustRecordState;
+
+  @ApiProperty({ enum: CERTIFICATION_MODES, description: "full: reviewed AI analysis. private: only the file hash was certified (ADR-017)." })
+  mode!: CertificationMode;
 
   @ApiProperty({ nullable: true, type: String })
   filename!: string | null;

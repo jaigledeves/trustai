@@ -16,7 +16,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { ApiConsumes, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
-import type { ProofPackageV1 } from "@trustai/dtr-core";
+import type { ProofPackage } from "@trustai/dtr-core";
 import type { Response } from "express";
 import {
   GetProofPackageUseCase,
@@ -101,9 +101,9 @@ export class PublicVerificationController {
   @ApiQuery({ name: "download", required: false, enum: ["1"] })
   @ApiOkResponse({ type: ProofPackageResponseDto })
   @ApiOperation({
-    summary: "Public proof package for a certified dtr-2 record (no auth)",
+    summary: "Public proof package for a certified record (no auth)",
     description:
-      "GET /public/verify/:id/proof — the `ancrux-proof-1` JSON (ADR-016): dtr-2 hashes, algorithms " +
+      "GET /public/verify/:id/proof — the `ancrux-proof-1` (dtr-2) or `ancrux-proof-2` (dtr-3) JSON: hashes, algorithms " +
       "and anchor coordinates, enough to verify the anchor with the original file and any RPC node. " +
       "Never includes the AI analysis or the filename (INV-41). Unknown id -> 404; dtr-1, " +
       "not yet anchored, or a record that no longer matches its certified hash -> 409. " +
@@ -113,7 +113,7 @@ export class PublicVerificationController {
     @Param("id") id: string,
     @Query("download") download: string | undefined,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<ProofPackageV1> {
+  ): Promise<ProofPackage> {
     const result = await this.getProofPackageUseCase.execute(id);
     if (result.status === "not_found") {
       throw new NotFoundException("Trust record not found");
@@ -179,7 +179,7 @@ export class PublicVerificationController {
       "POST /public/verify/:id — hashes the upload, compares to the certified asset, and " +
       "corroborates on-chain (RF-041/044). AI analysis is included only when the hash matches " +
       "(VALID/PENDING_ANCHOR). Unknown id -> 200 INVALID_RECORD (never 404, unlike GET). " +
-      "Files above MAX_UPLOAD_BYTES -> 413.",
+      "Private record -> 409 with reason `private_record` (ADR-017). Files above MAX_UPLOAD_BYTES -> 413.",
   })
   async verifyByUpload(
     @Param("id") id: string,
@@ -246,6 +246,7 @@ export class PublicVerificationController {
   private toHashResponse(result: VerifyResult): VerifyHashResponseDto {
     return {
       verdict: result.verdict,
+      mode: result.mode,
       documentIntegrity: this.buildDocumentIntegrity(result.verdict),
       chainAnchor: this.toChainAnchorDto(result.chainAnchor),
       explanation: result.explanation,

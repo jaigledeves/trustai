@@ -106,6 +106,22 @@ describe("TrustRecordsController.getById (web-certify-flow: Persistent Document 
     });
   });
 
+  it("exposes the private mode and does not look for an analysis job", async () => {
+    const findLatestJobByTrustRecordId = vi.fn();
+    const controller = buildController({
+      findByIdForOrganizationWithAsset: vi.fn().mockResolvedValue({
+        trustRecord: buildTrustRecord({ mode: "private" }),
+        asset: buildDigitalAsset({ filename: null, storageRef: null }),
+      }),
+      findLatestJobByTrustRecordId,
+    });
+
+    const result = await controller.getById("tr-1", { user: { organizationId: "org-1", sub: "user-1" } as never });
+
+    expect(result).toMatchObject({ mode: "private", analysisFailureReason: null });
+    expect(findLatestJobByTrustRecordId).not.toHaveBeenCalled();
+  });
+
   it("maps a null filename asset as-is (fallback is a frontend concern, not the API's)", async () => {
     const trustRecord = buildTrustRecord();
     const asset = buildDigitalAsset({ filename: null, sizeBytes: 100 });

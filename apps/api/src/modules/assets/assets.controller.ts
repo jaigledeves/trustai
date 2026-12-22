@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   Inject,
@@ -14,6 +15,7 @@ import {
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { JwtPayload } from "../../application/auth/login.use-case";
+import { RegisterPrivateAssetUseCase } from "../../application/certification/register-private-asset.use-case";
 import { UploadAssetUseCase } from "../../application/certification/upload-asset.use-case";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
@@ -24,6 +26,7 @@ import { UploadFileInterceptor } from "../uploads/upload-file.interceptor";
 import { isPdf } from "../uploads/upload-limits";
 import { decodeMultipartFilename } from "./decode-multipart-filename";
 import { AssetResponseDto } from "./dto/asset-response.dto";
+import { RegisterPrivateAssetDto } from "./dto/register-private-asset.dto";
 import { UploadAssetResponseDto } from "./dto/upload-asset-response.dto";
 
 const PDF_MIME_TYPE = "application/pdf";
@@ -55,6 +58,7 @@ export function resolveUploadThrottleLimit(): number {
 export class AssetsController {
   constructor(
     private readonly uploadAssetUseCase: UploadAssetUseCase,
+    private readonly registerPrivateAssetUseCase: RegisterPrivateAssetUseCase,
     @Inject(DIGITAL_ASSET_REPOSITORY_PORT)
     private readonly digitalAssetRepository: DigitalAssetRepositoryPort,
   ) {}
@@ -91,6 +95,29 @@ export class AssetsController {
       buffer: file.buffer,
       mimeType: PDF_MIME_TYPE,
       filename: file.originalname ? decodeMultipartFilename(file.originalname) : null,
+    });
+  }
+
+  @Post("private")
+  @Throttle({ global: { limit: resolveUploadThrottleLimit, ttl: UPLOAD_THROTTLE_TTL_MS } })
+  @ApiOperation({
+    summary: "Register a file for private certification, without sending it",
+    description:
+      "Authenticated, org-scoped (ADR-017). Takes only the hash, type and size the browser computed: " +
+      "no copy is stored and no AI analysis runs, so the DRAFT record can be confirmed right away. " +
+      "The server cannot check that the file is a valid PDF. If this org already has a record for the " +
+      "same SHA-256, that record is returned with its own mode (RF-012).",
+  })
+  async registerPrivate(
+    @Body() dto: RegisterPrivateAssetDto,
+    @Request() req: { user: JwtPayload },
+  ): Promise<UploadAssetResponseDto> {
+    return this.registerPrivateAssetUseCase.execute({
+      sha256: dto.sha256,
+      mimeType: dto.mimeType,
+      sizeBytes: dto.sizeBytes,
+      organizationId: req.user.organizationId,
+      createdByUserId: req.user.sub,
     });
   }
 

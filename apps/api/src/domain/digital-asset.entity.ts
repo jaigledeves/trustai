@@ -16,7 +16,8 @@ export class DigitalAsset {
     public readonly mimeType: string,
     public readonly sizeBytes: number,
     public readonly filename: string | null,
-    public readonly storageRef: string,
+    /** Null for a private certification: Ancrux holds no copy (ADR-017). */
+    public readonly storageRef: string | null,
     public readonly status: AssetStatus,
     public readonly organizationId: string,
     public readonly createdByUserId: string,

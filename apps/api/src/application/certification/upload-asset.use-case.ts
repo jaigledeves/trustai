@@ -1,8 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { ANALYZE_DOCUMENT_QUEUE } from "./jobs/analyze-document.handler";
+import type { CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
+  DuplicateAssetError,
+  type AssetWithDraftRecord,
   type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
 import { ENCRYPTION_PORT, type EncryptionPort } from "../../ports/encryption.port";
@@ -20,6 +23,8 @@ export interface UploadAssetParams {
 export interface UploadAssetResult {
   assetId: string;
   trustRecordId: string;
+  /** Mode of the returned record: a duplicate keeps the one it was created with. */
+  mode: CertificationMode;
   duplicate: boolean;
 }
 
@@ -41,56 +46,91 @@ export class UploadAssetUseCase {
     // afterward by any other code path.
     const sha256 = createHash("sha256").update(params.buffer).digest("hex");
 
+    const storageKey = `${params.organizationId}/${sha256}`;
+
     // RF-012/INV-11: dedup lookup is scoped to organizationId — the same
     // hash in a different org is never a duplicate (handled naturally by
     // the repository's org-scoped query, not by special-casing here).
     const existing = await this.repository.findBySha256(params.organizationId, sha256);
     if (existing) {
-      return {
-        assetId: existing.asset.id,
-        trustRecordId: existing.trustRecordId,
-        duplicate: true,
-      };
+      return this.toDuplicate(existing, storageKey);
     }
 
     // INV-12: encrypt before the storage adapter ever sees the bytes —
     // storageRef points only at the ciphertext blob.
     const ciphertext = await this.encryption.encrypt(params.buffer);
-    const storageKey = `${params.organizationId}/${sha256}`;
     await this.storage.putObject({
       key: storageKey,
       body: ciphertext,
       contentType: "application/octet-stream",
     });
 
-    const { asset, trustRecordId } = await this.repository.createWithDraftRecord(
-      {
-        sha256,
-        mimeType: params.mimeType,
-        sizeBytes: params.buffer.byteLength,
-        filename: params.filename,
-        storageRef: storageKey,
-        organizationId: params.organizationId,
-        createdByUserId: params.createdByUserId,
-      },
-      // Runs inside the repository's own DB transaction — the enqueue
-      // commits/rolls back together with the DigitalAsset+TrustRecord write
-      // (design.md "Transactional enqueue" decision; README.md Phase 0
-      // spike). If this throws, the whole transaction rolls back and the
-      // upload fails — no orphaned DRAFT record with no analysis coming.
-      async (tx, ids) => {
-        await this.queue.send(
-          ANALYZE_DOCUMENT_QUEUE,
-          {
-            trustRecordId: ids.trustRecordId,
-            assetId: ids.assetId,
-            organizationId: params.organizationId,
-          },
-          tx,
-        );
-      },
-    );
+    const created = await this.repository
+      .createWithDraftRecord(
+        {
+          sha256,
+          mimeType: params.mimeType,
+          sizeBytes: params.buffer.byteLength,
+          filename: params.filename,
+          storageRef: storageKey,
+          mode: "full",
+          organizationId: params.organizationId,
+          createdByUserId: params.createdByUserId,
+        },
+        // Runs inside the repository's own DB transaction — the enqueue
+        // commits/rolls back together with the DigitalAsset+TrustRecord write
+        // (design.md "Transactional enqueue" decision; README.md Phase 0
+        // spike). If this throws, the whole transaction rolls back and the
+        // upload fails — no orphaned DRAFT record with no analysis coming.
+        async (tx, ids) => {
+          await this.queue.send(
+            ANALYZE_DOCUMENT_QUEUE,
+            {
+              trustRecordId: ids.trustRecordId,
+              assetId: ids.assetId,
+              organizationId: params.organizationId,
+            },
+            tx,
+          );
+        },
+      )
+      .catch((err: unknown) => {
+        // A concurrent request for the same file created the record first.
+        if (err instanceof DuplicateAssetError) return null;
+        throw err;
+      });
 
-    return { assetId: asset.id, trustRecordId, duplicate: false };
+    if (created) {
+      return {
+        assetId: created.asset.id,
+        trustRecordId: created.trustRecordId,
+        mode: created.mode,
+        duplicate: false,
+      };
+    }
+
+    const winner = await this.repository.findBySha256(params.organizationId, sha256);
+    if (!winner) {
+      throw new DuplicateAssetError();
+    }
+    return this.toDuplicate(winner, storageKey);
+  }
+
+  private async toDuplicate(
+    existing: AssetWithDraftRecord,
+    storageKey: string,
+  ): Promise<UploadAssetResult> {
+    // A private record promises that Ancrux holds no copy (ADR-017). Checked
+    // on every duplicate, so a retry repairs a cleanup that failed. A full
+    // record uses this same key, so its copy must stay.
+    if (existing.asset.storageRef === null) {
+      await this.storage.deleteObject(storageKey);
+    }
+    return {
+      assetId: existing.asset.id,
+      trustRecordId: existing.trustRecordId,
+      mode: existing.mode,
+      duplicate: true,
+    };
   }
 }

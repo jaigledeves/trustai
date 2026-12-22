@@ -16,4 +16,6 @@ export class ObjectNotFoundError extends Error {
 export interface StoragePort {
   putObject(params: { key: string; body: Buffer; contentType?: string }): Promise<void>;
   getObject(key: string): Promise<Buffer>;
+  /** Succeeds when the object does not exist. */
+  deleteObject(key: string): Promise<void>;
 }

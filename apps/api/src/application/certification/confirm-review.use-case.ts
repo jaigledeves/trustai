@@ -1,5 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { randomBytes } from "node:crypto";
 import {
+  DTR_SCHEMA_VERSION_V3,
   buildTrustRecordCandidate,
   computeAnchoredHash,
   parseAnyTrustRecord,
@@ -35,7 +37,7 @@ export interface ConfirmParams {
 
 export interface ConfirmResult {
   trustRecordId: string;
-  /** The anchored hash: dtr-1 canonical hash, or dtr-2 anchorHash (ADR-015). */
+  /** The anchored hash: dtr-1 canonical hash, or dtr-2 / dtr-3 anchorHash (ADR-015, ADR-017). */
   canonicalHash: string;
   /** ISO 8601 UTC instant — matches dtr-core's TrustRecord.issuedAt. */
   issuedAt: string;
@@ -70,6 +72,10 @@ export class ConfirmReviewUseCase {
     );
     if (!trustRecord) {
       throw new NotFoundException("Trust record not found");
+    }
+
+    if (trustRecord.mode === "private") {
+      throw new ConflictException("A private record has no AI analysis to edit");
     }
 
     // INV-21: AI fields are editable only while state === DRAFT. Reuses
@@ -136,14 +142,20 @@ export class ConfirmReviewUseCase {
     }
 
     const issuedAt = new Date().toISOString();
+    // ADR-017: without a salt, whoever holds the file and the proof could
+    // guess the file name out of enrichmentHash.
+    const enrichmentSalt =
+      trustRecord.schemaVersion === DTR_SCHEMA_VERSION_V3 ? randomBytes(32).toString("hex") : undefined;
 
     // RF-030/031, INV-22/24: dtr-core assembles the record for the stored
-    // schemaVersion (dtr-2 for new records, dtr-1 for legacy DRAFTs) and
+    // schemaVersion (dtr-3 for new records, dtr-1 or dtr-2 for older DRAFTs) and
     // parseAnyTrustRecord() validates AND normalizes it, so what gets hashed
     // here is byte-for-byte what any independent verifier rebuilding this
     // DTR from its public fields would hash.
     const candidate = buildTrustRecordCandidate(trustRecord.schemaVersion, {
       issuedAt,
+      mode: trustRecord.mode,
+      enrichmentSalt,
       asset: {
         sha256: asset.sha256,
         mimeType: asset.mimeType,
@@ -172,7 +184,7 @@ export class ConfirmReviewUseCase {
     const parsed = parseAnyTrustRecord(candidate);
     if (!parsed.ok) {
       throw new ConflictException(
-        `Cannot confirm: analysis is incomplete or invalid (${parsed.issues.join("; ")})`,
+        `Cannot confirm: ${trustRecord.mode === "private" ? "the declared file data" : "analysis"} is incomplete or invalid (${parsed.issues.join("; ")})`,
       );
     }
 
@@ -182,6 +194,7 @@ export class ConfirmReviewUseCase {
     await this.trustRecordRepository.confirmToReady(params.trustRecordId, {
       canonicalHash,
       issuedAt: parsed.record.issuedAt,
+      ...(enrichmentSalt !== undefined ? { enrichmentSalt } : {}),
     });
 
     return { trustRecordId: params.trustRecordId, canonicalHash, issuedAt: parsed.record.issuedAt };

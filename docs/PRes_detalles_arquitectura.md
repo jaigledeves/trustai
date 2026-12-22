@@ -73,7 +73,7 @@ históricos.
 
 > **Evolución (ADR-015, supersede a ADR-001):** en `dtr-1` el hash anclado
 > incluía la salida de la IA, así que un tercero necesitaba el texto exacto del
-> análisis para comprobarlo. Los registros nuevos son **`dtr-2`**: separan un
+> análisis para comprobarlo. Desde **`dtr-2`**, los registros separan un
 > **núcleo** derivable del archivo (`coreHash`) y un **enriquecimiento** con el
 > análisis IA (`enrichmentHash`), y anclan en una sola transacción el sobre
 > `anchorHash = sha256(JCS({schemaVersion, issuedAt, coreHash, enrichmentHash}))`.
@@ -460,7 +460,7 @@ proofs.
 | [ADR-006](adr/ADR-006-stack-de-despliegue-mvp.md) | Despliegue: Vercel + Railway + R2 | §9 |
 | [ADR-015](adr/ADR-015-dtr-2-nucleo-y-enriquecimiento-separados.md) | `dtr-2`: núcleo y enriquecimiento separados, un solo `anchorHash` | §2 |
 | [ADR-016](adr/ADR-016-paquete-de-prueba-publico.md) | Paquete de prueba público `ancrux-proof-1` | §3, §11 |
-| [ADR-017](adr/ADR-017-dtr-3-modo-privado-y-sal.md) | Esquema `dtr-3` con modo privado y sal; paquete `ancrux-proof-2` (la API aún emite `dtr-2`) | §3, §11 |
+| [ADR-017](adr/ADR-017-dtr-3-modo-privado-y-sal.md) | Esquema `dtr-3` con modo privado y sal; paquete `ancrux-proof-2` | §3, §11 |
 
 > Hay 16 ADRs en total; ADR-007 a ADR-014 cubren decisiones de implementación
 > (repositorios, DTOs, copy, theming, rate limiting, componentes de la web) y
