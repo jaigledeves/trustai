@@ -106,7 +106,7 @@ export const verifyDictionary = {
     hashLabel: "Huella del archivo subido",
     caveatLabel: "¿Qué comprueba este cálculo?",
     caveat:
-      "Esto demuestra el cálculo independiente de la huella del archivo en tu navegador — no reconstruye ni verifica la huella canónica anclada en la blockchain. Si el registro es reciente (dtr-2), la verificación independiente de esta página sí comprueba el anclaje, y también puedes usar la herramienta de línea de comandos ancrux-verify.",
+      "Esto demuestra el cálculo independiente de la huella del archivo en tu navegador — no reconstruye ni verifica la huella canónica anclada en la blockchain. Si el registro es reciente (dtr-2 o posterior), la verificación independiente de esta página sí comprueba el anclaje, y también puedes usar la herramienta de línea de comandos ancrux-verify.",
     error:
       "No pudimos calcular la huella en tu navegador. Es posible que el cálculo criptográfico no esté disponible en este contexto (por ejemplo, fuera de una conexión segura).",
   },
@@ -170,13 +170,13 @@ export const verifyDictionary = {
       file_too_large:
         "El archivo supera los 10 MB, el tamaño máximo que Ancrux certifica, así que no se lee ni se verifica.",
       file_unreadable: "No se pudo leer el archivo en tu navegador.",
-      proof_ok: "Se descargó la prueba pública y cumple el formato ancrux-proof-1.",
+      proof_ok: "Se descargó la prueba pública y cumple el formato público de Ancrux.",
       proof_not_found: "No existe un registro con este identificador.",
       proof_legacy:
         "Es un registro heredado (dtr-1): solo lo verifica el servidor de Ancrux, con la verificación de arriba.",
       proof_unavailable:
         "Este registro todavía no tiene prueba pública (por ejemplo, aún no está anclado).",
-      proof_invalid: "La prueba recibida no cumple el formato ancrux-proof-1, así que no se puede usar.",
+      proof_invalid: "La prueba recibida no cumple el formato público de Ancrux, así que no se puede usar.",
       proof_fetch_error: "No se pudo descargar la prueba pública. Prueba de nuevo.",
       proof_timeout:
         "La API de Ancrux no respondió a tiempo, así que no se pudo descargar la prueba pública. Prueba de nuevo más tarde.",

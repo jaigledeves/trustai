@@ -1,13 +1,13 @@
 # @trustai/verify-cli — `ancrux-verify`
 
-CLI para verificar un registro `dtr-2` de Ancrux **sin confiar en Ancrux**
+CLI para verificar un registro `dtr-2` o `dtr-3` de Ancrux **sin confiar en Ancrux**
 (roadmap C5). Ejecuta exactamente los mismos pasos que la verificación
 independiente del navegador en `/verify/:id`, porque ambos usan el
 orquestador compartido `runIndependentVerification` de `@trustai/dtr-core`:
 
 1. **Archivo**: lee el archivo local (máximo 10 MB, comprobado antes de
    leerlo), calcula su SHA-256 y comprueba que es un PDF.
-2. **Prueba**: carga el paquete de prueba `ancrux-proof-1` (ADR-016) y lo
+2. **Prueba**: carga el paquete de prueba `ancrux-proof-1` (ADR-016) o `ancrux-proof-2` (ADR-017) y lo
    valida con el esquema estricto de `dtr-core`.
 3. **coreHash**: lo recalcula a partir del archivo y lo compara con la prueba.
 4. **anchorHash**: lo recalcula a partir de los campos de la prueba.
@@ -47,7 +47,7 @@ ancrux-verify <archivo> --id <trustRecordId> [--api <url>] [--rpc <url>] [--json
 
 | Opción | Descripción |
 |---|---|
-| `--proof <ruta>` | Paquete de prueba `ancrux-proof-1` en disco (descargable desde `/verify/:id`). Sin peticiones a Ancrux. |
+| `--proof <ruta>` | Paquete de prueba en disco (descargable desde `/verify/:id`). Sin peticiones a Ancrux. |
 | `--id <id>` | Descarga la prueba desde `<api>/public/verify/<id>/proof`, con un tiempo máximo de 10 s. |
 | `--api <url>` | URL base de la API para `--id` (por defecto `https://trustaiapi-production.up.railway.app`). |
 | `--rpc <url>` | Endpoint JSON-RPC (por defecto `https://sepolia.base.org`). Tiempo máximo de 10 s por lectura. |
@@ -85,8 +85,10 @@ indica explícitamente en lugar de presentarlo como un fallo.
 ## Formato de la prueba
 
 El paquete `ancrux-proof-1` está definido en
-[ADR-016](../../docs/adr/ADR-016-paquete-de-prueba-publico.md) y validado por
-`ProofPackageV1Schema` en `@trustai/dtr-core`.
+[ADR-016](../../docs/adr/ADR-016-paquete-de-prueba-publico.md) y
+`ancrux-proof-2` en
+[ADR-017](../../docs/adr/ADR-017-dtr-3-modo-privado-y-sal.md). Los valida
+`ProofPackageSchema` en `@trustai/dtr-core`.
 
 ## Desarrollo
 

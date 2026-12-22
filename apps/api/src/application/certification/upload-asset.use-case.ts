@@ -4,6 +4,7 @@ import { ANALYZE_DOCUMENT_QUEUE } from "./jobs/analyze-document.handler";
 import type { CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
+  DuplicateAssetError,
   type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
 import { ENCRYPTION_PORT, type EncryptionPort } from "../../ports/encryption.port";
@@ -67,35 +68,64 @@ export class UploadAssetUseCase {
       contentType: "application/octet-stream",
     });
 
-    const { asset, trustRecordId, mode } = await this.repository.createWithDraftRecord(
-      {
-        sha256,
-        mimeType: params.mimeType,
-        sizeBytes: params.buffer.byteLength,
-        filename: params.filename,
-        storageRef: storageKey,
-        mode: "full",
-        organizationId: params.organizationId,
-        createdByUserId: params.createdByUserId,
-      },
-      // Runs inside the repository's own DB transaction — the enqueue
-      // commits/rolls back together with the DigitalAsset+TrustRecord write
-      // (design.md "Transactional enqueue" decision; README.md Phase 0
-      // spike). If this throws, the whole transaction rolls back and the
-      // upload fails — no orphaned DRAFT record with no analysis coming.
-      async (tx, ids) => {
-        await this.queue.send(
-          ANALYZE_DOCUMENT_QUEUE,
-          {
-            trustRecordId: ids.trustRecordId,
-            assetId: ids.assetId,
-            organizationId: params.organizationId,
-          },
-          tx,
-        );
-      },
-    );
+    const created = await this.repository
+      .createWithDraftRecord(
+        {
+          sha256,
+          mimeType: params.mimeType,
+          sizeBytes: params.buffer.byteLength,
+          filename: params.filename,
+          storageRef: storageKey,
+          mode: "full",
+          organizationId: params.organizationId,
+          createdByUserId: params.createdByUserId,
+        },
+        // Runs inside the repository's own DB transaction — the enqueue
+        // commits/rolls back together with the DigitalAsset+TrustRecord write
+        // (design.md "Transactional enqueue" decision; README.md Phase 0
+        // spike). If this throws, the whole transaction rolls back and the
+        // upload fails — no orphaned DRAFT record with no analysis coming.
+        async (tx, ids) => {
+          await this.queue.send(
+            ANALYZE_DOCUMENT_QUEUE,
+            {
+              trustRecordId: ids.trustRecordId,
+              assetId: ids.assetId,
+              organizationId: params.organizationId,
+            },
+            tx,
+          );
+        },
+      )
+      .catch((err: unknown) => {
+        // A concurrent request for the same file created the record first.
+        if (err instanceof DuplicateAssetError) return null;
+        throw err;
+      });
 
-    return { assetId: asset.id, trustRecordId, mode, duplicate: false };
+    if (created) {
+      return {
+        assetId: created.asset.id,
+        trustRecordId: created.trustRecordId,
+        mode: created.mode,
+        duplicate: false,
+      };
+    }
+
+    const winner = await this.repository.findBySha256(params.organizationId, sha256);
+    if (!winner) {
+      throw new DuplicateAssetError();
+    }
+    // A private record promises that Ancrux holds no copy (ADR-017). A full
+    // winner uses this same key, so its copy must stay.
+    if (winner.asset.storageRef === null) {
+      await this.storage.deleteObject(storageKey);
+    }
+    return {
+      assetId: winner.asset.id,
+      trustRecordId: winner.trustRecordId,
+      mode: winner.mode,
+      duplicate: true,
+    };
   }
 }

@@ -89,6 +89,7 @@ function buildDigitalAssetRepository(
 function buildStorage(overrides: Partial<StoragePort> = {}): StoragePort {
   return {
     putObject: vi.fn(),
+    deleteObject: vi.fn(),
     getObject: vi.fn().mockResolvedValue(Buffer.from("encrypted-bytes")),
     ...overrides,
   };

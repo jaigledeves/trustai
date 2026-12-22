@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ANALYZE_DOCUMENT_QUEUE } from "./jobs/analyze-document.handler";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
-import type {
-  AssetWithDraftRecord,
-  DigitalAssetRepositoryPort,
+import {
+  DuplicateAssetError,
+  type AssetWithDraftRecord,
+  type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
 import type { EncryptionPort } from "../../ports/encryption.port";
 import type { QueuePort, TransactionHandle } from "../../ports/queue.port";
@@ -64,6 +65,7 @@ function buildStorage(overrides: Partial<StoragePort> = {}): StoragePort {
   return {
     putObject: vi.fn().mockResolvedValue(undefined),
     getObject: vi.fn(),
+    deleteObject: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -199,6 +201,46 @@ describe("UploadAssetUseCase", () => {
     // A duplicate upload must not re-trigger analysis for the existing DTR.
     expect(queue.send).not.toHaveBeenCalled();
   });
+
+  it.each(["private", "full"] as const)(
+    "returns the %s record that won a concurrent request, keeping a stored copy only for a full one",
+    async (mode) => {
+      const winner = {
+        asset: new DigitalAsset(
+          "winner-asset",
+          REFERENCE_SHA256,
+          "application/pdf",
+          PDF_BYTES.byteLength,
+          null,
+          mode === "private" ? null : `org-1/${REFERENCE_SHA256}`,
+          AssetStatus.READY,
+          "org-1",
+          "user-1",
+          new Date(),
+        ),
+        trustRecordId: "winner",
+        mode,
+      };
+      repository = buildRepository({
+        findBySha256: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(winner),
+        createWithDraftRecord: vi.fn().mockRejectedValue(new DuplicateAssetError()),
+      });
+      useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
+
+      await expect(
+        useCase.execute({
+          organizationId: "org-1",
+          createdByUserId: "user-1",
+          buffer: PDF_BYTES,
+          mimeType: "application/pdf",
+          filename: "contract.pdf",
+        }),
+      ).resolves.toEqual({ assetId: "winner-asset", trustRecordId: "winner", mode, duplicate: true });
+      expect((storage.deleteObject as ReturnType<typeof vi.fn>).mock.calls).toEqual(
+        mode === "private" ? [[`org-1/${REFERENCE_SHA256}`]] : [],
+      );
+    },
+  );
 
   it("cross-org same-hash independence: dedup lookup is scoped per organizationId (RF-012)", async () => {
     const findBySha256 = vi.fn().mockResolvedValue(null);

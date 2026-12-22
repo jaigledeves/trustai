@@ -19,7 +19,7 @@
 ## Tasks
 
 - [x] T1 (S3, S4): `dtr-3` and `ancrux-proof-2` in `dtr-core`, ADR-017. Inline. RED 18 failed, GREEN 143 passed. Commit `1910221`. S3 is complete once T2 emits the format.
-- [x] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract. RED 13 failed, GREEN 383 passed; e2e in three groups, only S-DTR-18 fails and it also fails on main.
+- [x] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract. RED 13 failed, GREEN 387 passed; e2e pass; S-DTR-18 fails only inside its full file, also on main, because earlier tests leave the analysis queue busy (one job every 2 s).
 - [ ] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline.
 - [ ] T4 (S4, S7, S8): CLI output and documentation. Inline.
 
@@ -31,3 +31,4 @@
 - T2 decisions: `POST /assets/private`; an upload to verify a private record gets 409 `private_record`; a duplicate returns the existing record with its own mode; drafts created before this change keep their version.
 - T2 fixed a CLI regression early (T4 scope): it dropped the block number of `ancrux-proof-2` packages.
 - Open for T3: a private record has no file name, so the list and the filename search show nothing for it.
+- 2026-12-22, independent verification of T2: no data, hash or compatibility defect. Fixed: a simultaneous upload could leave a stored copy behind a private record; concurrent duplicates returned 500; stale format names in the web, the CLI and the docs. Pre-existing and left open: concurrent confirms can return two different hashes, and a discarded record blocks certifying the same file again.

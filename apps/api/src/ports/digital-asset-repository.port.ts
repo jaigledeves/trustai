@@ -4,6 +4,14 @@ import type { TransactionHandle } from "./queue.port";
 
 export const DIGITAL_ASSET_REPOSITORY_PORT = Symbol("DigitalAssetRepositoryPort");
 
+/** The organization already has this `sha256` (INV-11): a concurrent request created it first. */
+export class DuplicateAssetError extends Error {
+  constructor() {
+    super("The organization already has an asset with this sha256");
+    this.name = "DuplicateAssetError";
+  }
+}
+
 export interface AssetWithDraftRecord {
   asset: DigitalAsset;
   trustRecordId: string;
@@ -48,6 +56,8 @@ export interface DigitalAssetRepositoryPort {
    * enqueue) rolls back together. The repository still owns the physical
    * transaction — `TransactionHandle` is the minimal structural type
    * needed for that, nothing Prisma-specific leaks past it.
+   *
+   * Throws `DuplicateAssetError` when the organization already has the asset.
    */
   createWithDraftRecord(
     params: {

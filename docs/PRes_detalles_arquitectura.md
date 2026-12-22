@@ -73,7 +73,7 @@ históricos.
 
 > **Evolución (ADR-015, supersede a ADR-001):** en `dtr-1` el hash anclado
 > incluía la salida de la IA, así que un tercero necesitaba el texto exacto del
-> análisis para comprobarlo. Los registros nuevos son **`dtr-2`**: separan un
+> análisis para comprobarlo. Desde **`dtr-2`**, los registros separan un
 > **núcleo** derivable del archivo (`coreHash`) y un **enriquecimiento** con el
 > análisis IA (`enrichmentHash`), y anclan en una sola transacción el sobre
 > `anchorHash = sha256(JCS({schemaVersion, issuedAt, coreHash, enrichmentHash}))`.

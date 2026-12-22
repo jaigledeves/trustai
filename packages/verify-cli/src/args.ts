@@ -9,8 +9,8 @@ export const USAGE = `Usage:
   ancrux-verify <file> --proof <proof.json> [--rpc <url>] [--json]
   ancrux-verify <file> --id <trustRecordId> [--api <url>] [--rpc <url>] [--json]
 
-Verifies a dtr-2 record independently: hashes <file> locally, checks it
-against the public proof package (ancrux-proof-1, ADR-016) and reads the
+Verifies a dtr-2 or dtr-3 record independently: hashes <file> locally, checks it
+against the public proof package (ancrux-proof-1 or -2) and reads the
 AnchorRegistry contract over a public RPC node.
 
 Options:

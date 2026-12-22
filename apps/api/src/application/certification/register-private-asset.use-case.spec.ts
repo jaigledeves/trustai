@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
-import type { DigitalAssetRepositoryPort } from "../../ports/digital-asset-repository.port";
+import {
+  DuplicateAssetError,
+  type DigitalAssetRepositoryPort,
+} from "../../ports/digital-asset-repository.port";
 import { RegisterPrivateAssetUseCase } from "./register-private-asset.use-case";
 
 const SHA256 = "a".repeat(64);
@@ -68,5 +71,24 @@ describe("RegisterPrivateAssetUseCase", () => {
     });
     expect(repository.findBySha256).toHaveBeenCalledWith("org-1", SHA256);
     expect(repository.createWithDraftRecord).not.toHaveBeenCalled();
+  });
+
+  it("returns the record that won a concurrent request", async () => {
+    const repository = buildRepository("full");
+    repository.findBySha256.mockResolvedValueOnce(null);
+    repository.createWithDraftRecord.mockRejectedValue(new DuplicateAssetError());
+
+    await expect(new RegisterPrivateAssetUseCase(repository).execute(PARAMS)).resolves.toMatchObject({
+      trustRecordId: "existing",
+      mode: "full",
+      duplicate: true,
+    });
+  });
+
+  it("does not hide other failures", async () => {
+    const repository = buildRepository();
+    repository.createWithDraftRecord.mockRejectedValue(new Error("database down"));
+
+    await expect(new RegisterPrivateAssetUseCase(repository).execute(PARAMS)).rejects.toThrow("database down");
   });
 });
