@@ -156,9 +156,14 @@ export function UploadStep() {
       {validationError ? <StatusPanel variant="error">{validationError}</StatusPanel> : null}
       {submitError ? <StatusPanel variant="error">{submitError}</StatusPanel> : null}
 
+      <p id="upload-ai-notice" className="text-sm text-muted-foreground text-pretty">
+        {certifyDictionary.upload.aiNotice}
+      </p>
+
       <Button
         type="button"
         size="lg"
+        aria-describedby="upload-ai-notice"
         onClick={handleSubmit}
         disabled={!file || uploadAsset.isPending}
       >

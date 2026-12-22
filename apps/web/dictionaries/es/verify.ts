@@ -119,11 +119,34 @@ export const verifyDictionary = {
   independent: {
     panelTitle: "Verificación independiente",
     panelDescription:
-      "Esta comprobación no depende de Ancrux: tu navegador recalcula las huellas y consulta la blockchain directamente.",
+      "Comprueba tu archivo sin depender del veredicto de Ancrux: tu navegador lo compara con el registro certificado y consulta directamente la blockchain, un registro público.",
     fileLabel: "Elige el archivo original",
     submitLabel: "Verificar sin depender de Ancrux",
     runningLabel: "Verificando…",
     downloadProofLabel: "Descargar prueba (JSON)",
+    questionsLabel: "Resultado en pocas palabras",
+    /** Plain-language answers; `unknown` = the check could not run, never a "no". */
+    questions: {
+      sameFile: {
+        title: "¿Es el mismo archivo que se certificó?",
+        yes: "Sí. Tu archivo es idéntico al certificado.",
+        no: "No. Tu archivo es distinto del certificado: puede ser otro documento o una versión modificada.",
+        unknown: "No pudimos comprobarlo.",
+      },
+      recordIntact: {
+        title: "¿Los datos del registro son coherentes?",
+        yes: "Sí. Los datos del registro encajan entre sí.",
+        no: "No. Los datos del registro no encajan entre sí, así que no son fiables.",
+        unknown: "No pudimos comprobarlo.",
+      },
+      publiclyRecorded: {
+        title: "¿Consta en un registro público que Ancrux no puede modificar?",
+        yes: "Sí. La certificación consta en una blockchain pública, que cualquiera puede consultar.",
+        no: "No. La certificación no aparece en la blockchain pública.",
+        unknown: "No pudimos comprobarlo.",
+      },
+    },
+    detailsLabel: "Ver los detalles técnicos",
     stepsLabel: "Pasos de la verificación independiente",
     errorGeneric: "No pudimos completar la verificación independiente. Prueba de nuevo.",
     status: {
@@ -201,11 +224,16 @@ export const verifyDictionary = {
       verified: {
         title: "Verificado de forma independiente",
         message:
-          "Tu archivo coincide con la prueba y su huella está anclada en la blockchain. Lo comprobó tu navegador, sin depender del veredicto de Ancrux.",
+          "Tu archivo es el mismo que se certificó y la certificación consta en un registro público. Lo comprobó tu navegador, sin depender del veredicto de Ancrux.",
       },
       failed: {
         title: "No verificado",
-        message: "Al menos un paso falló. Revisa el detalle de cada paso.",
+        message: "No pudimos confirmar todas las comprobaciones. Los detalles técnicos indican cuál falló y por qué.",
+      },
+      incomplete: {
+        title: "No pudimos completar la verificación",
+        message:
+          "Un problema técnico interrumpió la comprobación. Esto no significa que tu documento sea falso. Prueba de nuevo en unos minutos.",
       },
       legacy: {
         title: "Registro heredado",

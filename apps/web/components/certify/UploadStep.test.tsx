@@ -51,6 +51,16 @@ function dataTransferWith(file: File) {
 }
 
 describe("UploadStep (spec: PDF Upload)", () => {
+  it("discloses before uploading that the document text is sent to OpenAI", () => {
+    renderWithQueryClient(<UploadStep />);
+
+    expect(certifyDictionary.upload.aiNotice).toContain("OpenAI");
+    expect(screen.getByText(certifyDictionary.upload.aiNotice)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: certifyDictionary.upload.submit }),
+    ).toHaveAccessibleDescription(certifyDictionary.upload.aiNotice);
+  });
+
   it("rejects a non-PDF file client-side before any network call", async () => {
     // applyAccept: false — the input's `accept="application/pdf"` is an OS
     // file-picker hint only; a user can still get a non-PDF file through

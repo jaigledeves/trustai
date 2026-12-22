@@ -24,6 +24,8 @@ export const certifyDictionary = {
     dropLabel: "Elige un archivo PDF para certificar",
     dropHint: "o arrástralo aquí",
     fileSizeLabel: "Tamaño: {size}",
+    aiNotice:
+      "Al subir el documento, su texto se envía a OpenAI para generar el resumen, la clasificación y el idioma. No subas documentos cuyo contenido no puedas compartir con ese proveedor.",
     submit: "Subir documento",
     errorNotPdf: "Solo se aceptan archivos PDF.",
     errorTooLarge: "El archivo es demasiado grande. Prueba con un PDF más pequeño.",
