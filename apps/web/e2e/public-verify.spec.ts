@@ -131,7 +131,7 @@ test.describe("Public verify (register -> certify -> confirm -> unauthenticated 
       await publicPage.getByRole("button", { name: "Verificar documento" }).click();
 
       await expect(
-        publicPage.getByText("El documento no corresponde a este DTR o fue alterado."),
+        publicPage.getByText("El archivo que subiste no coincide con el documento certificado."),
       ).toBeVisible({ timeout: 15_000 });
       // spec: analysis is absent for ASSET_MISMATCH.
       await expect(publicPage.getByText(/^Resumen:/)).not.toBeVisible();
