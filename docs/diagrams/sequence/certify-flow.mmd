@@ -9,6 +9,7 @@ sequenceDiagram
     participant DB as PostgreSQL (Prisma)
     participant CH as AnchorPort (viem) / Base Sepolia
 
+    Note over U,DB: Modo privado (ADR-017): el navegador calcula el SHA-256 y envía POST /assets/private<br/>con { sha256, mimeType, sizeBytes }. Sin archivo, job de IA ni revisión: sigue en "Confirma"
     U->>W: Sube PDF (UploadStep)
     W->>API: POST /assets (multipart/form-data)
     API->>DB: crea DigitalAsset + TrustRecord DRAFT (idempotente por sha256, RF-012)

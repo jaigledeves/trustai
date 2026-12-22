@@ -89,6 +89,7 @@ sequenceDiagram
     participant DB as PostgreSQL (Prisma)
     participant CH as AnchorPort (viem) / Base Sepolia
 
+    Note over U,DB: Modo privado (ADR-017): el navegador calcula el SHA-256 y envía POST /assets/private<br/>con { sha256, mimeType, sizeBytes }. Sin archivo, job de IA ni revisión: sigue en "Confirma"
     U->>W: Sube PDF (UploadStep)
     W->>API: POST /assets (multipart/form-data)
     API->>DB: crea DigitalAsset + TrustRecord DRAFT (idempotente por sha256, RF-012)
@@ -154,6 +155,7 @@ sequenceDiagram
     Note right of API: id inexistente -> 404 (asimetría GET, INV-41)
 
     Note over V,W: Camino B — verificación completa (sube el mismo documento)
+    Note right of API: registro privado -> 409 private_record (ADR-017): la web no ofrece este camino,<br/>lo comprueban el navegador o el CLI con GET /public/verify/:id/proof
     V->>W: Sube el PDF a verificar
     W->>API: POST /public/verify/:id (multipart/form-data)
     API->>UC: verifyByUpload({ trustRecordId, fileBytes, channel })

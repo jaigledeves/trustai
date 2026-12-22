@@ -63,14 +63,14 @@ export const landingDictionary = {
     subtitle: "Simple para ti. Cualquier modificación posterior, detectable por cualquiera.",
     steps: [
       {
-        title: "Subes tu documento",
+        title: "Eliges tu documento",
         description:
-          "Se guarda cifrado y protegido. Nunca se publica ni sale de tu control.",
+          "Si lo subes, se guarda cifrado y nunca se publica. Con la certificación privada, ni siquiera sale de tu dispositivo.",
       },
       {
         title: "La IA lo entiende",
         description:
-          "Un resumen, el tipo de documento y su idioma, generados automáticamente.",
+          "En la certificación completa, genera un resumen, el tipo de documento y su idioma. En la privada no interviene.",
       },
       {
         title: "Se genera el DTR",
@@ -90,11 +90,11 @@ export const landingDictionary = {
       items: [
         {
           term: "Cifrado en reposo",
-          desc: "el archivo se cifra con AES-256-GCM antes de tocar el almacenamiento. Su contenido nunca se publica.",
+          desc: "si subes el archivo, se cifra con AES-256-GCM antes de tocar el almacenamiento. Su contenido nunca se publica.",
         },
         {
           term: "Qué contiene el DTR",
-          desc: "el SHA-256 del documento, sus metadatos (tipo, tamaño, nombre), el análisis de la IA (resumen, clasificación, idioma) y la procedencia (modelo, versión, fecha) — nunca el documento en sí.",
+          desc: "el SHA-256 del documento, sus metadatos (tipo, tamaño, nombre), el análisis de la IA (resumen, clasificación, idioma) y la procedencia (modelo, versión, fecha) — nunca el documento en sí. En una certificación privada, solo el SHA-256, el tipo y el tamaño.",
         },
         {
           term: "Serialización canónica (RFC 8785)",
@@ -102,7 +102,7 @@ export const landingDictionary = {
         },
         {
           term: "Hash SHA-256",
-          desc: "se calcula sobre esa serialización canónica: uno para el núcleo (los datos del documento) y otro para el enriquecimiento (análisis y procedencia), que se combinan en el hash que se ancla.",
+          desc: "se calcula sobre esa serialización canónica: uno para el núcleo (los datos del documento) y otro para el enriquecimiento (análisis y procedencia, si los hay), que se combinan en el hash que se ancla.",
         },
         {
           term: "Anclaje on-chain",
@@ -121,7 +121,7 @@ export const landingDictionary = {
     badge: "No hace falta confiar. Se comprueba.",
     title: "Cualquiera puede comprobarlo en segundos.",
     description:
-      "Compartes un enlace. Quien lo recibe sube el archivo y Ancrux responde con un veredicto claro sobre su integridad y su anclaje en la blockchain. En los registros recientes, también puede comprobarlo por su cuenta, sin depender de Ancrux.",
+      "Compartes un enlace. Quien lo recibe sube el archivo y Ancrux responde con un veredicto claro sobre su integridad y su anclaje en la blockchain. En los registros recientes, también puede comprobarlo por su cuenta, sin depender de Ancrux. Si la certificación es privada, el archivo no se sube: lo comprueba su navegador.",
     verdictGroupLabel: "Selecciona un veredicto de ejemplo",
     recompute: {
       statement:
@@ -183,7 +183,7 @@ export const landingDictionary = {
       {
         title: "Inteligencia real",
         description:
-          "Cada certificación incluye una comprensión estructurada del contenido —resumen, tipo e idioma—, no solo una huella.",
+          "Cada certificación completa incluye una comprensión estructurada del contenido —resumen, tipo e idioma—, no solo una huella.",
       },
     ],
   },
@@ -194,7 +194,7 @@ export const landingDictionary = {
       {
         question: "¿Se publica mi documento en la blockchain?",
         answer:
-          "No. Solo queda la huella del DTR (un código único que representa al registro, calculado a partir de él, sin revelar su contenido). Tu documento se almacena cifrado y nunca se hace público.",
+          "No. Solo queda la huella del DTR (un código único que representa al registro, calculado a partir de él, sin revelar su contenido). Si subes tu documento, se almacena cifrado y nunca se hace público. Con la certificación privada, Ancrux ni siquiera lo recibe.",
       },
       {
         question: "¿Qué pasa si alguien modifica el archivo?",
@@ -204,12 +204,17 @@ export const landingDictionary = {
       {
         question: "¿Necesito saber de blockchain para usarlo?",
         answer:
-          "No. Subes tu documento y Ancrux se encarga del resto. Verificar es tan simple como abrir un enlace.",
+          "No. Eliges tu documento y Ancrux se encarga del resto. Verificar es tan simple como abrir un enlace.",
       },
       {
         question: "¿Tiene validez legal?",
         answer:
           "Ancrux aporta evidencia técnica de integridad y de que el documento existía, como muy tarde, en la fecha del bloque en que se ancló. No es una firma electrónica ni un sello de tiempo cualificados según eIDAS. Su peso legal depende de la jurisdicción y del caso; es un respaldo, no un reemplazo del asesoramiento legal.",
+      },
+      {
+        question: "¿Puedo certificar sin subir mi documento?",
+        answer:
+          "Sí, con la certificación privada. Tu navegador calcula la huella y Ancrux solo recibe esa huella, el tamaño y el tipo. A cambio, no hay análisis de IA, Ancrux no puede comprobar que sea un PDF válido ni qué dice, y no guarda una copia: si pierdes el archivo, no podrás verificarlo.",
       },
       {
         question: "¿Por qué usan Base Sepolia?",

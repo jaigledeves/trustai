@@ -38,8 +38,7 @@ producto e ingeniería, en [`docs/`](docs/TDD-Index.md).
 
 Ancrux emite un **Digital Trust Record (DTR)** para un activo digital:
 
-1. **Subida** de un activo (por ejemplo, un PDF). Se almacena cifrado
-   (AES-256-GCM).
+1. **Subida** de un PDF. Se almacena cifrado (AES-256-GCM).
 2. La **revisión con IA** produce una evaluación estructurada del
    contenido.
 3. El DTR se **canonicaliza y se hashea** de forma determinista
@@ -49,6 +48,11 @@ Ancrux emite un **Digital Trust Record (DTR)** para un activo digital:
 5. Cualquiera puede **verificar la integridad de forma independiente**
    recalculando el hash y comparándolo con el anclaje on-chain — sin
    necesidad de confiar en Ancrux.
+
+Con la **certificación privada**, el archivo no sale del dispositivo: el
+navegador calcula su SHA-256 y Ancrux solo recibe ese hash, el tamaño y el
+tipo. No hay copia ni revisión con IA; el hash se ancla y se verifica igual
+([ADR-017](docs/adr/ADR-017-dtr-3-modo-privado-y-sal.md)).
 
 ---
 
@@ -82,7 +86,7 @@ Topología de despliegue y mapa de variables de entorno por servicio:
 
 ```
 packages/dtr-core/   # Núcleo de canonicalización, hashing y verificación (sin framework)
-packages/verify-cli/ # CLI `ancrux-verify`: verificación independiente de registros dtr-2
+packages/verify-cli/ # CLI `ancrux-verify`: verificación independiente de registros dtr-2 y dtr-3
 apps/api/            # API NestJS + worker de anclaje pg-boss (hexagonal)
 apps/web/            # App web Next.js (auth, wizard de certificación, historial, verificación pública)
 smart-contracts/     # AnchorRegistry (Solidity + Foundry)
@@ -149,7 +153,7 @@ pnpm --filter @trustai/web dev
 ### Pruebas
 
 ```bash
-pnpm -r test          # 878 pruebas automatizadas (dtr-core 124 + utils 11 + verify-cli 38 + api 326 + web 379)
+pnpm -r test          # 1082 pruebas automatizadas (dtr-core 143 + utils 11 + verify-cli 46 + api 406 + web 476)
 pnpm -r typecheck
 ```
 
@@ -171,7 +175,7 @@ del Technical Design Document. Destacados:
 
 - **Producto y negocio:** [Visión de Producto](docs/01-Product-Vision.md),
   [Investigación de Mercado](docs/02-Market-Research.md),
-  [Modelo de Negocio](docs/03-Business-Model/03-Business-Model.md),
+  [Modelo de Negocio](docs/03-Business-Model.md),
   [Viabilidad](docs/04-Viability.md)
 - **Ingeniería:** [Requisitos](docs/06-Requirements.md),
   [Modelo de Dominio](docs/07-Domain-Model.md),

@@ -388,6 +388,17 @@ describe("dictionaries/es", () => {
       );
     });
 
+    it("the landing texts about uploading, storing and analyzing mention the certification mode (ADR-017)", () => {
+      expect(landingDictionary.how.steps[0].description).toMatch(/privada/i);
+      expect(landingDictionary.how.steps[1].description).toMatch(/completa/i);
+      expect(landingDictionary.verificationDemo.description).toMatch(/privada/i);
+      expect(landingDictionary.pillars.items[2].description).toMatch(/certificación completa/i);
+      expect(landingDictionary.faq.items[0].answer).toMatch(/privada/i);
+      expect(landingDictionary.faq.items.map((item) => item.question)).toContain(
+        "¿Puedo certificar sin subir mi documento?",
+      );
+    });
+
     it("the landing mentions independent verification in the browser and the CLI", () => {
       const independent = landingDictionary.how.technicalDetail.items[5].desc;
       expect(independent).toMatch(/navegador/i);

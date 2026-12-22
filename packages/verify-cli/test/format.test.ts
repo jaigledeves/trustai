@@ -95,7 +95,29 @@ describe("formatText", () => {
   });
 });
 
+describe("certification mode (ADR-017)", () => {
+  it("says what Ancrux could not check in a private record, before the result", () => {
+    const text = formatText({ ...VERIFIED, mode: "private" });
+
+    expect(text).toContain("Mode: private.");
+    expect(text).toContain("could not check");
+    expect(lastLine(text)).toBe("Result: VERIFIED independently (file, proof package and chain agree).");
+  });
+
+  it("does not claim that the AI analysis is correct in a full record", () => {
+    expect(formatText({ ...VERIFIED, mode: "full" })).toContain("does not check that analysis");
+  });
+
+  it("prints no mode when the record has none", () => {
+    expect(formatText(VERIFIED)).not.toContain("Mode:");
+  });
+});
+
 describe("formatJson", () => {
+  it("includes the mode of a dtr-3 record", () => {
+    expect(JSON.parse(formatJson({ ...VERIFIED, mode: "private" }))).toMatchObject({ mode: "private" });
+  });
+
   it("prints the machine-readable result with its exit code", () => {
     expect(JSON.parse(formatJson(VERIFIED))).toEqual({ outcome: "verified", exitCode: 0, steps: VERIFIED.steps });
   });

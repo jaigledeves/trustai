@@ -130,6 +130,23 @@ describe("IndependentVerificationPanel", () => {
     expect(screen.getByText(t.detailsLabel).closest("details")).not.toHaveAttribute("open");
   });
 
+  it.each(["full", "private"] as const)("states the anchored mode of the record: %s", async (mode) => {
+    runMock.mockResolvedValueOnce({ outcome: "verified", mode, steps: [] });
+
+    await pickAndRun();
+
+    expect(await screen.findByText(t.modes[mode])).toBeInTheDocument();
+  });
+
+  it("says nothing about the mode of a record that has none", async () => {
+    runMock.mockResolvedValueOnce({ outcome: "verified", steps: [] });
+
+    await pickAndRun();
+
+    await screen.findByRole("status", { name: t.outcomes.verified.title });
+    for (const text of Object.values(t.modes)) expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+
   it("keeps the red alert when a check gave a negative answer", async () => {
     runMock.mockResolvedValueOnce({
       outcome: "failed",

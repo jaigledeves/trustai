@@ -1,4 +1,4 @@
-import type { IndependentVerificationResult, StepCode, VerificationOutcome } from "@trustai/dtr-core";
+import type { DtrMode, IndependentVerificationResult, StepCode, VerificationOutcome } from "@trustai/dtr-core";
 
 /** Process exit codes, documented in the usage text and the README. */
 export const EXIT_CODES = {
@@ -52,6 +52,13 @@ const STEP_MESSAGES: Record<StepCode, string> = {
 const TIMESTAMP_WARNING =
   "warning: the on-chain timestamp differs from the proof's blockTimestamp (the anchor itself is valid)";
 
+/** What the anchored mode of a dtr-3 record means to whoever verifies it (ADR-017). */
+const MODE_MESSAGES: Record<DtrMode, string> = {
+  full: "Mode: full. Ancrux received the file, and the record includes an AI analysis. This tool does not check that analysis.",
+  private:
+    "Mode: private. Ancrux never received the file, so it could not check that it is a valid PDF or what it says.",
+};
+
 /** Proof-package fields shown with the proof step that the orchestrator does not report. */
 export interface ProofExtras {
   blockNumber?: string;
@@ -86,10 +93,15 @@ export function formatText(result: IndependentVerificationResult, extras: ProofE
     for (const [key, value] of facts) lines.push(`${" ".repeat(11)} ${key}: ${value}`);
     if (step.warning === "timestamp_mismatch") lines.push(`${" ".repeat(11)} ${TIMESTAMP_WARNING}`);
   }
-  lines.push("", finalLine(result));
+  lines.push("");
+  // dtr-core sets `mode` only when every step is ok: before that it is not proven.
+  if (result.mode) lines.push(MODE_MESSAGES[result.mode]);
+  lines.push(finalLine(result));
   return `${lines.join("\n")}\n`;
 }
 
 export function formatJson(result: IndependentVerificationResult): string {
-  return `${JSON.stringify({ outcome: result.outcome, exitCode: exitCodeFor(result.outcome), steps: result.steps }, null, 2)}\n`;
+  const { outcome, mode, steps } = result;
+  // JSON.stringify leaves `mode` out when the record has none.
+  return `${JSON.stringify({ outcome, exitCode: exitCodeFor(outcome), mode, steps }, null, 2)}\n`;
 }

@@ -366,7 +366,7 @@ CORS y Cabeceras de seguridad).
   y el hash de un registro `CERTIFIED` no está anclado, el veredicto es
   `INVALID_RECORD` en `GET` y `POST`. Si el RPC falla, se mantiene el
   veredicto y se marca `chainReadUnavailable` (mismo archivo).
-- **Verificación independiente.** Para `dtr-2`, el navegador (`/verify/:id`)
+- **Verificación independiente.** Para `dtr-2` y `dtr-3`, el navegador (`/verify/:id`)
   y el CLI `ancrux-verify` recalculan `coreHash` y `anchorHash` desde el
   archivo y el paquete de prueba, y leen el contrato por un RPC público, sin
   confiar en el veredicto de Ancrux

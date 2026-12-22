@@ -1,12 +1,12 @@
 # 15 - Posicionamiento: qué demuestra un DTR y qué no
 
 **Estado:** draft (2026-10-04)
-**Alcance:** garantías reales de un registro `dtr-2` de Ancrux y su
+**Alcance:** garantías reales de un registro `dtr-2` o `dtr-3` de Ancrux y su
 comparación con otros mecanismos de evidencia digital (RFC 3161, firmas y
 sellos eIDAS, registros electrónicos, OpenTimestamps, Blockcerts/VC, C2PA).
 Fuentes primarias verificadas el 2026-10-04; ver [Fuentes](#9-fuentes).
 
-> **Resumen.** Un DTR `dtr-2` demuestra que un archivo concreto y un registro
+> **Resumen.** Un DTR (`dtr-2` o `dtr-3`) demuestra que un archivo concreto y un registro
 > de emisión existían, sin cambios, no más tarde que un bloque de Base
 > Sepolia, y cualquiera puede comprobarlo sin confiar en Ancrux. No
 > identifica a quien subió el archivo, no valida el contenido ni el análisis
@@ -27,7 +27,7 @@ Este análisis no constituye asesoramiento jurídico.
 Las referencias a artículos de eIDAS remiten al Reglamento (UE) 910/2014 en
 su versión consolidada tras el Reglamento (UE) 2024/1183 [S1][S2].
 
-## 2. Qué demuestra un DTR (`dtr-2`)
+## 2. Qué demuestra un DTR (`dtr-2` y `dtr-3`)
 
 | # | Garantía | Quién puede comprobarla | Base |
 |---|---|---|---|
@@ -35,6 +35,17 @@ su versión consolidada tras el Reglamento (UE) 2024/1183 [S1][S2].
 | 2 | **Compromiso con una emisión.** `anchorHash` está en el contrato inmutable `AnchorRegistry`, con el `block.timestamp` del bloque. | Cualquiera con el archivo, el paquete de prueba y un nodo RPC público | [ADR-016](adr/ADR-016-paquete-de-prueba-publico.md) |
 | 3 | **Existencia no posterior a la hora del bloque.** En OP Stack (Base) el secuenciador elige la marca de tiempo dentro de `l1_origin.timestamp <= block.timestamp <= l1_origin.timestamp + max_sequencer_drift` (1800 s desde Fjord), con bloques cada 2 s. | Cualquiera | [S18] |
 | 4 | **Salida de IA sin cambios desde el anclaje.** Solo para quien tenga el enriquecimiento completo: el paquete público lo compromete (`enrichmentHash`) sin revelarlo. | Quien tenga el enriquecimiento | ADR-015, ADR-016 |
+
+**En una certificación privada** (`dtr-3`, modo `private`,
+[ADR-017](adr/ADR-017-dtr-3-modo-privado-y-sal.md)) se mantienen las garantías 1
+a 3, con dos diferencias:
+
+- El tipo y el tamaño los declara el navegador. Ancrux nunca recibe el archivo:
+  no puede comprobar que sea un PDF válido ni qué contiene.
+- La garantía 4 no aplica, porque no hay análisis de IA. El modo forma parte de lo
+  anclado, así que un registro privado no puede presentarse como completo.
+
+Ancrux no guarda una copia: sin el archivo original no hay nada que verificar.
 
 **Solo afirmado por Ancrux** (no lo prueba la cadena):
 
@@ -65,7 +76,7 @@ LEC art. 326.3. La carga de acreditar su fiabilidad recae en quien la aporta
 
 | Mecanismo | Tiempo | Integridad | Identidad del emisor o firmante | Procedencia del contenido | Presunción en la UE | Ancla de confianza |
 |---|---|---|---|---|---|---|
-| **Ancrux DTR (`dtr-2`)** | No posterior al bloque (testnet) | Sí | No (sin firma) | Salida de IA congelada, no validada | Ninguna | Consenso de Base/Ethereum + declaraciones de Ancrux |
+| **Ancrux DTR (`dtr-2` y `dtr-3`)** | No posterior al bloque (testnet) | Sí | No (sin firma) | Salida de IA congelada, no validada (ninguna en modo privado) | Ninguna | Consenso de Base/Ethereum + declaraciones de Ancrux |
 | Sello de tiempo RFC 3161 | Sí, UTC | Sí | No (del solicitante) | No | Art. 41(2) si es cualificado | TSA |
 | Firma avanzada/cualificada (AES/QES) o sello | No (salvo con sello de tiempo) | Sí | Sí | No | Arts. 25(2) / 35(2) | CA / QTSP |
 | Registro electrónico cualificado | Orden cronológico | Sí | Origen obligatorio | No | Art. 45k(2) | QTSP |
@@ -164,7 +175,7 @@ Fuentes de la tabla: [S1][S5][S12][S13][S14][S15][S17][S18].
 
 Ancrux combina una prueba de existencia de la misma clase que
 OpenTimestamps con un registro estructurado enriquecido por IA, un paquete
-de prueba público y versionado (`ancrux-proof-1`) y una separación que
+de prueba público y versionado (`ancrux-proof-1` y `ancrux-proof-2`) y una separación que
 permite verificar el archivo sin el texto de la IA (ADR-015, ADR-016). No
 autentica al emisor ni al usuario que sube el archivo y no goza de ninguna
 presunción legal. Su valor diferencial es técnico y de producto, no de
@@ -176,7 +187,7 @@ Todas las rutas son hipótesis de trabajo, no compromisos del roadmap.
 
 | # | Ruta | Qué aportaría | Qué no cambia |
 |---|---|---|---|
-| 1 | **La más barata:** incluir un sello RFC 3161 cualificado, de un QTSP en lista, sobre `anchorHash` o el hash del archivo, en un formato nuevo (`ancrux-proof-2`) | Art. 41(2) y LEC 326.4 para ese hash [S1][S9] | Ancrux sigue siendo un integrador no cualificado |
+| 1 | **La más barata:** incluir un sello RFC 3161 cualificado, de un QTSP en lista, sobre `anchorHash` o el hash del archivo, en un formato nuevo (`ancrux-proof-3`) | Art. 41(2) y LEC 326.4 para ese hash [S1][S9] | Ancrux sigue siendo un integrador no cualificado |
 | 2 | Sello electrónico cualificado de la entidad jurídica de Ancrux sobre el DTR o el paquete | Art. 35(2): presunción de que Ancrux lo emitió [S1] | Nada sobre quien subió el archivo |
 | 3 | Que los usuarios firmen con QES o AES (cartera europea de identidad digital o firma de un QTSP) | Identidad del firmante (arts. 25 y 26) [S1][S3] | Requiere integrar al proveedor de firma |
 | 4 | Ancrux como registro electrónico cualificado: hacerse QTSP (notificación del art. 21, auditorías del art. 20, lista del art. 22) y cumplir el art. 45l y el Reglamento 2025/2531 | Art. 45k(2) [S1][S6] | Es la ruta más costosa |

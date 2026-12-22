@@ -156,6 +156,12 @@ export const verifyDictionary = {
         unknown: "No pudimos comprobarlo.",
       },
     },
+    /** Mode anchored with the record (ADR-017): part of what the browser verified. */
+    modes: {
+      full: "Certificación completa: Ancrux recibió el archivo y el registro incluye un análisis de IA. Esta verificación no comprueba ese análisis.",
+      private:
+        "Certificación privada: Ancrux no recibió el archivo, así que no pudo comprobar que fuera un PDF válido ni qué decía.",
+    },
     detailsLabel: "Ver los detalles técnicos",
     stepsLabel: "Pasos de la verificación independiente",
     errorGeneric: "No pudimos completar la verificación independiente. Prueba de nuevo.",

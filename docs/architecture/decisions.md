@@ -29,6 +29,12 @@ Las ADR viven en [`docs/adr/`](../adr/). El formato de cada archivo es
 | [ADR-009](../adr/ADR-009-web-dueno-del-copy-de-veredictos-y-aviso-eidas.md) | Web es dueña del copy de veredictos y del aviso eIDAS (Opción W) | Aceptada | 2026-08-05 |
 | [ADR-010](../adr/ADR-010-verbo-canonico-anclar-vs-registrar.md) | Verbo canónico para la acción on-chain — "anclar" sobre "registrar" (incluye el stepper de certify) | Aceptada | 2026-08-10 |
 | [ADR-011](../adr/ADR-011-cookie-server-component-theming-sobre-next-themes.md) | Theming con cookie + Server Component en vez de `next-themes` (SSR sin FOUC) | Aceptada | 2026-08-10 |
+| [ADR-012](../adr/ADR-012-guardia-global-de-rate-limiting-con-tracker-por-usuario.md) | Guardia global de rate limiting (`APP_GUARD`) con tracker por usuario | Aceptada | 2026-08-12 |
+| [ADR-013](../adr/ADR-013-cluster-de-autenticacion-compartido-en-el-header-publico.md) | Cluster de autenticación compartido (`HeaderAuthActions`) sin variantes por superficie | Aceptada | 2026-08-12 |
+| [ADR-014](../adr/ADR-014-clasificador-de-severidad-de-veredicto-y-token-warning.md) | Clasificador de severidad de veredicto compartido y token semántico `--warning` | Aceptada | 2026-08-12 |
+| [ADR-015](../adr/ADR-015-dtr-2-nucleo-y-enriquecimiento-separados.md) | Esquema `dtr-2` con núcleo verificable y enriquecimiento IA separados | Aceptada | 2026-10-04 |
+| [ADR-016](../adr/ADR-016-paquete-de-prueba-publico.md) | Paquete de prueba público `ancrux-proof-1` para registros `dtr-2` | Aceptada | 2026-10-04 |
+| [ADR-017](../adr/ADR-017-dtr-3-modo-privado-y-sal.md) | Esquema `dtr-3` con modo de certificación y sal, y paquete `ancrux-proof-2` | Aceptada | 2026-12-22 |
 
 ## Cómo añadir una ADR
 

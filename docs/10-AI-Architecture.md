@@ -11,6 +11,9 @@ Diseñar el pipeline de análisis IA: extracción de texto, análisis
 estructurado, validación, provenance y controles de calidad, coste,
 privacidad y seguridad. Materializa el ADR-004 y los RF-020..025.
 
+Solo se aplica a la certificación completa. En la privada (ADR-017) Ancrux no
+recibe el archivo, así que no hay análisis ni se envía nada al proveedor de IA.
+
 ## El pipeline en una vista
 
 ```mermaid

@@ -20,6 +20,7 @@ sequenceDiagram
     Note right of API: id inexistente -> 404 (asimetría GET, INV-41)
 
     Note over V,W: Camino B — verificación completa (sube el mismo documento)
+    Note right of API: registro privado -> 409 private_record (ADR-017): la web no ofrece este camino,<br/>lo comprueban el navegador o el CLI con GET /public/verify/:id/proof
     V->>W: Sube el PDF a verificar
     W->>API: POST /public/verify/:id (multipart/form-data)
     API->>UC: verifyByUpload({ trustRecordId, fileBytes, channel })
