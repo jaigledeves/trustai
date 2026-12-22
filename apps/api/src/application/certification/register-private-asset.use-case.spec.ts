@@ -108,30 +108,31 @@ describe("RegisterPrivateAssetUseCase", () => {
     state: TrustRecordState.DRAFT,
   } as const;
   /** Runs the callback as the real repository does, inside its transaction. */
-  const createOverDiscarded = () => {
+  const createOver = (previousStorageRef: string | null) => {
     const repository = buildRepository("full", TrustRecordState.DISCARDED);
     repository.createWithDraftRecord.mockImplementation(async (_params, onCreated) => {
-      await onCreated?.({ $queryRawUnsafe: vi.fn() }, { assetId: "asset-1", trustRecordId: "new" });
+      await onCreated?.({ $queryRawUnsafe: vi.fn() }, { assetId: "asset-1", trustRecordId: "new", previousStorageRef });
       return created;
     });
     return new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS);
   };
 
   it("starts a new record over a discarded one and removes its copy inside the transaction", async () => {
-    await expect(createOverDiscarded()).resolves.toMatchObject({
+    await expect(createOver("org-1/old-copy")).resolves.toMatchObject({
       trustRecordId: "new",
       mode: "private",
       duplicate: false,
     });
-    expect(storage.deleteObject.mock.calls).toEqual([[`org-1/${SHA256}`]]);
+    expect(storage.deleteObject.mock.calls).toEqual([["org-1/old-copy"]]);
   });
 
   it("creates no record when the copy cannot be removed", async () => {
     storage.deleteObject.mockRejectedValue(new Error("storage down"));
-    await expect(createOverDiscarded()).rejects.toThrow("storage down");
+    await expect(createOver("org-1/old-copy")).rejects.toThrow("storage down");
   });
 
-  it("does not touch the copy of an active record", async () => {
+  it("does not touch the storage when there is no copy to replace", async () => {
+    await createOver(null);
     await new RegisterPrivateAssetUseCase(buildRepository("full"), storage).execute(PARAMS);
     expect(storage.deleteObject).not.toHaveBeenCalled();
   });

@@ -5,6 +5,7 @@ import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
 import {
   DuplicateAssetError,
   type AssetWithDraftRecord,
+  type CreatedRecordIds,
   type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
 import type { CertificationMode } from "../../domain/trust-record.entity";
@@ -17,9 +18,6 @@ import { PrismaService } from "./prisma.service";
  * keep their stored schemaVersion and are rebuilt and verified as such.
  */
 export const EMITTED_DTR_SCHEMA_VERSION = DTR_SCHEMA_VERSION_V3;
-
-/** The callback stores or removes the file copy, so it may outlast Prisma's defaults (2 s and 5 s). */
-const CREATE_TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
 
 @Injectable()
 export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort {
@@ -68,12 +66,13 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
     },
     onCreatedWithinTransaction?: (
       tx: TransactionHandle,
-      ids: { assetId: string; trustRecordId: string },
+      ids: CreatedRecordIds,
     ) => Promise<void>,
   ): Promise<AssetWithDraftRecord> {
     const [assetRecord, trustRecord] = await this.prisma.$transaction(async (tx) => {
-      // The callback below stores the copy before this commits, and a private
-      // asset has none (ADR-017), so the asset is created directly as READY.
+      // Uploaded bytes are already hashed, encrypted, and durably stored by
+      // the time this runs, and a private asset has none (ADR-017), so the
+      // asset is created directly as READY.
       const fileData = {
         mimeType: params.mimeType,
         sizeBytes: params.sizeBytes,
@@ -81,10 +80,10 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
         storageRef: params.storageRef,
         createdByUserId: params.createdByUserId,
       };
-      const discardedId = await this.lockDiscardedAsset(tx, params.organizationId, params.sha256);
-      const asset = discardedId
+      const discarded = await this.lockDiscardedAsset(tx, params.organizationId, params.sha256);
+      const asset = discarded
         ? await tx.digitalAsset.update({
-            where: { id: discardedId },
+            where: { id: discarded.id },
             // `createdAt` is shown as the upload time of the current record.
             data: { ...fileData, createdAt: new Date() },
           })
@@ -123,11 +122,12 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
         await onCreatedWithinTransaction(tx, {
           assetId: asset.id,
           trustRecordId: draftTrustRecord.id,
+          previousStorageRef: discarded?.storageRef ?? null,
         });
       }
 
       return [asset, draftTrustRecord] as const;
-    }, CREATE_TRANSACTION);
+    });
 
     return {
       asset: this.toDomain(assetRecord),
@@ -138,17 +138,17 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
   }
 
   /**
-   * Id of the existing asset when all its records are DISCARDED, null when
-   * there is no asset. The row lock makes concurrent requests wait here, so
+   * The existing asset when all its records are DISCARDED, null when there
+   * is no asset. The row lock makes concurrent requests wait here, so
    * only one of them reuses the asset and the rest see its new record.
    */
   private async lockDiscardedAsset(
     tx: Prisma.TransactionClient,
     organizationId: string,
     sha256: string,
-  ): Promise<string | null> {
-    const [locked] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "digital_assets"
+  ): Promise<{ id: string; storageRef: string | null } | null> {
+    const [locked] = await tx.$queryRaw<{ id: string; storageRef: string | null }[]>`
+      SELECT "id", "storageRef" FROM "digital_assets"
       WHERE "organizationId" = ${organizationId} AND "sha256" = ${sha256}
       FOR UPDATE`;
     if (!locked) {
@@ -160,7 +160,7 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
     if (active > 0) {
       throw new DuplicateAssetError();
     }
-    return locked.id;
+    return locked;
   }
 
   private toDomain(record: PrismaDigitalAsset): DigitalAsset {

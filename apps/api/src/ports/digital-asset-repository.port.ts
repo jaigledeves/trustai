@@ -19,6 +19,13 @@ export interface AssetWithDraftRecord {
   state: TrustRecordState;
 }
 
+export interface CreatedRecordIds {
+  assetId: string;
+  trustRecordId: string;
+  /** Copy of the discarded record being replaced: nothing refers to it once this commits. */
+  previousStorageRef: string | null;
+}
+
 export interface DigitalAssetRepositoryPort {
   /**
    * RNF-004 org scoping at the query level. Returns `null` if no asset
@@ -58,10 +65,6 @@ export interface DigitalAssetRepositoryPort {
    * transaction — `TransactionHandle` is the minimal structural type
    * needed for that, nothing Prisma-specific leaks past it.
    *
-   * The transaction holds the file (organization + `sha256`) until it commits,
-   * so the callback is also the only safe place to store or remove its copy:
-   * no other request can create a record for it meanwhile.
-   *
    * When every record of an existing asset is DISCARDED, the asset is reused:
    * it takes the new file data and gets a new DRAFT record. Throws
    * `DuplicateAssetError` when the organization has an active record.
@@ -79,7 +82,7 @@ export interface DigitalAssetRepositoryPort {
     },
     onCreatedWithinTransaction?: (
       tx: TransactionHandle,
-      ids: { assetId: string; trustRecordId: string },
+      ids: CreatedRecordIds,
     ) => Promise<void>,
   ): Promise<AssetWithDraftRecord>;
 }

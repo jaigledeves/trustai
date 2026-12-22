@@ -17,6 +17,26 @@ const [dbAvailable, storageAvailable] = await Promise.all([
   isStorageAvailable(),
 ]);
 
+/** Counts the stored copies of an organization, whatever key each upload used. */
+function trackCopies(storage: StoragePort) {
+  const put = vi.spyOn(storage, "putObject");
+  return {
+    async count(organizationId: string): Promise<number> {
+      const keys = put.mock.calls.map(([params]) => params.key).filter((key) => key.startsWith(`${organizationId}/`));
+      const found = await Promise.all(
+        keys.map((key) =>
+          storage.getObject(key).then(
+            () => 1,
+            () => 0,
+          ),
+        ),
+      );
+      return found.reduce<number>((sum, one) => sum + one, 0);
+    },
+    stop: () => put.mockRestore(),
+  };
+}
+
 // D7: real Postgres + MinIO required (asset-ingestion writes both a DB row
 // and an encrypted S3 object) — skipped gracefully when either isn't
 // reachable, mirroring auth.e2e-spec.ts / storage.e2e-spec.ts.
@@ -296,6 +316,7 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
 
     it("S-ASSET-PRIVATE-RACE: concurrent upload and private requests share one record, and a private one keeps no copy (ADR-017)", async () => {
       const storage = app.get<StoragePort>(STORAGE_PORT, { strict: false });
+      const copies = trackCopies(storage);
 
       await Promise.all(
         Array.from({ length: 8 }, async (_unused, i) => {
@@ -317,13 +338,10 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
           expect([upload.status, registered.status]).toEqual([201, 201]);
           expect(upload.body.trustRecordId).toBe(registered.body.trustRecordId);
           expect(upload.body.mode).toBe(registered.body.mode);
-          const stored = await storage.getObject(`${user.organizationId}/${sha256}`).then(
-            () => true,
-            () => false,
-          );
-          expect(stored).toBe(upload.body.mode === "full");
+          expect(await copies.count(user.organizationId)).toBe(upload.body.mode === "full" ? 1 : 0);
         }),
       );
+      copies.stop();
     }, 30_000);
 
     it("S-ASSET-RECERTIFY: a discarded record does not block certifying the same file again, in either mode", async () => {
@@ -344,25 +362,22 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
           .send({ sha256, mimeType: "application/pdf", sizeBytes });
       const discard = (id: string) =>
         request(app.getHttpServer()).post(`/trust-records/${id}/discard`).set("Authorization", auth).send();
-      const hasCopy = () =>
-        storage.getObject(`${user.organizationId}/${sha256}`).then(
-          () => true,
-          () => false,
-        );
+      const copies = trackCopies(storage);
+      const countCopies = () => copies.count(user.organizationId);
       const asset = () =>
         prisma.digitalAsset.findUniqueOrThrow({
           where: { organizationId_sha256: { organizationId: user.organizationId, sha256 } },
         });
 
       const full = await upload();
-      expect(await hasCopy()).toBe(true);
+      expect(await countCopies()).toBe(1);
       expect((await discard(full.body.trustRecordId)).status).toBeLessThan(300);
 
       // Full -> private: the copy and the file name are gone.
       const priv = await register(1);
       expect(priv.body).toMatchObject({ mode: "private", duplicate: false });
       expect(priv.body.trustRecordId).not.toBe(full.body.trustRecordId);
-      expect(await hasCopy()).toBe(false);
+      expect(await countCopies()).toBe(0);
       expect(await asset()).toMatchObject({ storageRef: null, filename: null });
       expect((await discard(priv.body.trustRecordId)).status).toBeLessThan(300);
 
@@ -372,7 +387,7 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       expect(first.body.trustRecordId).toBe(second.body.trustRecordId);
       expect([first.body.duplicate, second.body.duplicate].sort()).toEqual([false, true]);
       expect(first.body.mode).toBe("full");
-      expect(await hasCopy()).toBe(true);
+      expect(await countCopies()).toBe(1);
       expect(await asset()).toMatchObject({ filename: "again.pdf", sizeBytes: pdfBytes.length });
 
       const records = await prisma.trustRecord.findMany({
@@ -384,10 +399,12 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
         ["PRIVATE", "DISCARDED"],
         ["FULL", "DRAFT"],
       ]);
+      copies.stop();
     }, 30_000);
 
     it("S-ASSET-RECERTIFY-SAFE: a failed or simultaneous request never breaks the record that stays active", async () => {
       const storage = app.get<StoragePort>(STORAGE_PORT, { strict: false });
+      const copies = trackCopies(storage);
       const isDone = (status: number) => status < 300 || status === 409;
 
       await Promise.all(
@@ -446,7 +463,8 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       ).toBe(0);
       const retried = await request(app.getHttpServer()).post("/assets/private").set("Authorization", auth).send(body);
       expect(retried.body).toMatchObject({ mode: "private", duplicate: false });
-      await expect(storage.getObject(`${user.organizationId}/${body.sha256}`)).rejects.toThrow();
+      expect(await copies.count(user.organizationId)).toBe(0);
+      copies.stop();
       remove.mockRestore();
     }, 30_000);
   },

@@ -262,6 +262,7 @@ describe("PrismaTrustRecordRepository.findAllForOrganization (RNF-004: org-scope
     await repository.findAllForOrganization("org-1", 1, 20, { search: "contrato" });
 
     const expectedWhere = {
+      mode: "FULL",
       asset: {
         organizationId: "org-1",
         filename: { contains: "contrato", mode: "insensitive" },
@@ -285,6 +286,7 @@ describe("PrismaTrustRecordRepository.findAllForOrganization (RNF-004: org-scope
       expect.objectContaining({
         where: {
           state: TrustRecordState.READY,
+          mode: "FULL",
           asset: {
             organizationId: "org-1",
             filename: { contains: "informe", mode: "insensitive" },

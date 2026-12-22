@@ -91,6 +91,8 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
     // the prior `{ asset: { organizationId } }`.
     const where = {
       ...(filters?.state ? { state: filters.state } : {}),
+      // A private record shows no file name, so a search must not match one.
+      ...(filters?.search ? { mode: "FULL" as const } : {}),
       asset: {
         organizationId,
         ...(filters?.search

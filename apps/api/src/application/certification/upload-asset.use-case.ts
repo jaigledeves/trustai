@@ -1,7 +1,6 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { createHash, randomUUID } from "node:crypto";
 import { ANALYZE_DOCUMENT_QUEUE } from "./jobs/analyze-document.handler";
-import { assetStorageKey } from "../../domain/digital-asset.entity";
 import { TrustRecordState, type CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
@@ -31,6 +30,8 @@ export interface UploadAssetResult {
 
 @Injectable()
 export class UploadAssetUseCase {
+  private readonly logger = new Logger(UploadAssetUseCase.name);
+
   constructor(
     @Inject(DIGITAL_ASSET_REPOSITORY_PORT)
     private readonly repository: DigitalAssetRepositoryPort,
@@ -47,8 +48,6 @@ export class UploadAssetUseCase {
     // afterward by any other code path.
     const sha256 = createHash("sha256").update(params.buffer).digest("hex");
 
-    const storageKey = assetStorageKey(params.organizationId, sha256);
-
     // RF-012/INV-11: dedup lookup is scoped to organizationId — the same
     // hash in a different org is never a duplicate (handled naturally by
     // the repository's org-scoped query, not by special-casing here).
@@ -61,6 +60,14 @@ export class UploadAssetUseCase {
     // INV-12: encrypt before the storage adapter ever sees the bytes —
     // storageRef points only at the ciphertext blob.
     const ciphertext = await this.encryption.encrypt(params.buffer);
+    // A key per upload: a simultaneous request for the same file can never
+    // overwrite or remove the copy that another record uses.
+    const storageKey = `${params.organizationId}/${sha256}-${randomUUID()}`;
+    await this.storage.putObject({
+      key: storageKey,
+      body: ciphertext,
+      contentType: "application/octet-stream",
+    });
 
     const created = await this.repository
       .createWithDraftRecord(
@@ -74,19 +81,12 @@ export class UploadAssetUseCase {
           organizationId: params.organizationId,
           createdByUserId: params.createdByUserId,
         },
-        // Runs inside the repository's own DB transaction, so a failed or
-        // simultaneous request cannot leave a record without its copy, or a
-        // private record with one (ADR-017) — and the enqueue
+        // Runs inside the repository's own DB transaction — the enqueue
         // commits/rolls back together with the DigitalAsset+TrustRecord write
         // (design.md "Transactional enqueue" decision; README.md Phase 0
         // spike). If this throws, the whole transaction rolls back and the
         // upload fails — no orphaned DRAFT record with no analysis coming.
         async (tx, ids) => {
-          await this.storage.putObject({
-            key: storageKey,
-            body: ciphertext,
-            contentType: "application/octet-stream",
-          });
           await this.queue.send(
             ANALYZE_DOCUMENT_QUEUE,
             {
@@ -96,6 +96,9 @@ export class UploadAssetUseCase {
             },
             tx,
           );
+          if (ids.previousStorageRef) {
+            await this.storage.deleteObject(ids.previousStorageRef);
+          }
         },
       )
       .catch((err: unknown) => {
@@ -113,6 +116,10 @@ export class UploadAssetUseCase {
       };
     }
 
+    // Nothing refers to this copy, so failing to remove it must not fail the request.
+    await this.storage.deleteObject(storageKey).catch((err: unknown) => {
+      this.logger.error(`Could not remove the unused copy ${storageKey}: ${String(err)}`);
+    });
     const winner = await this.repository.findBySha256(params.organizationId, sha256);
     if (!winner) {
       throw new DuplicateAssetError();

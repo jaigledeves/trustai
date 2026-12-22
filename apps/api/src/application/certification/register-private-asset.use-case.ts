@@ -1,5 +1,4 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { assetStorageKey } from "../../domain/digital-asset.entity";
 import { TrustRecordState, type CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
@@ -53,9 +52,11 @@ export class RegisterPrivateAssetUseCase {
     try {
       const created = await this.repository.createWithDraftRecord(
         { ...params, filename: null, storageRef: null, mode: "private" },
-        // A discarded full record, or an upload that failed halfway, may have
-        // left a copy. If it cannot be removed, no private record is created.
-        () => this.storage.deleteObject(assetStorageKey(params.organizationId, params.sha256)),
+        // The discarded record may have been a full one. If its copy cannot be
+        // removed, the transaction rolls back and no private record is created.
+        async (_tx, { previousStorageRef }) => {
+          if (previousStorageRef) await this.storage.deleteObject(previousStorageRef);
+        },
       );
       return toResult(created, false);
     } catch (err) {

@@ -46,6 +46,7 @@ function buildRepository(overrides: Partial<DigitalAssetRepositoryPort> = {}): D
         await onCreatedWithinTransaction(FAKE_TX, {
           assetId: result.asset.id,
           trustRecordId: result.trustRecordId,
+          previousStorageRef,
         });
       }
       return result;
@@ -85,6 +86,16 @@ function buildEncryption(overrides: Partial<EncryptionPort> = {}): EncryptionPor
 const PDF_BYTES = Buffer.from("%PDF-1.4 fake pdf content for hashing tests");
 const REFERENCE_SHA256 = createHash("sha256").update(PDF_BYTES).digest("hex");
 
+const UPLOAD = {
+  organizationId: "org-1",
+  createdByUserId: "user-1",
+  buffer: PDF_BYTES,
+  mimeType: "application/pdf",
+  filename: "contract.pdf",
+};
+/** What the fake repository reports as the copy of the discarded record. */
+let previousStorageRef: string | null = null;
+
 describe("UploadAssetUseCase", () => {
   let repository: DigitalAssetRepositoryPort;
   let storage: StoragePort;
@@ -93,6 +104,7 @@ describe("UploadAssetUseCase", () => {
   let useCase: UploadAssetUseCase;
 
   beforeEach(() => {
+    previousStorageRef = null;
     repository = buildRepository();
     storage = buildStorage();
     encryption = buildEncryption();
@@ -206,7 +218,7 @@ describe("UploadAssetUseCase", () => {
   });
 
   it.each(["private", "full"] as const)(
-    "returns the %s record that won a concurrent request, without storing anything",
+    "returns the %s record that won a concurrent request and removes only its own copy",
     async (mode) => {
       const winner = {
         asset: new DigitalAsset(
@@ -239,11 +251,42 @@ describe("UploadAssetUseCase", () => {
           filename: "contract.pdf",
         }),
       ).resolves.toEqual({ assetId: "winner-asset", trustRecordId: "winner", mode, duplicate: true });
-      expect(storage.putObject).not.toHaveBeenCalled();
+      const { key } = vi.mocked(storage.putObject).mock.calls[0]![0];
+      expect(key).not.toBe(winner.asset.storageRef);
+      expect(vi.mocked(storage.deleteObject).mock.calls).toEqual([[key]]);
     },
   );
 
-  it("enqueues no analysis when the copy cannot be stored, so the transaction rolls back", async () => {
+  it("still returns the winner when its own copy cannot be removed", async () => {
+    const winner = { asset: { id: "winner-asset", storageRef: null }, trustRecordId: "winner", mode: "private" };
+    repository = buildRepository({
+      findBySha256: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(winner),
+      createWithDraftRecord: vi.fn().mockRejectedValue(new DuplicateAssetError()),
+    });
+    storage = buildStorage({ deleteObject: vi.fn().mockRejectedValue(new Error("storage down")) });
+    useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
+
+    await expect(useCase.execute(UPLOAD)).resolves.toMatchObject({ trustRecordId: "winner", duplicate: true });
+  });
+
+  it("stores each upload under its own key, before the database transaction starts", async () => {
+    await useCase.execute(UPLOAD);
+    await useCase.execute(UPLOAD);
+
+    const [first, second] = vi.mocked(storage.putObject).mock.calls.map(([params]) => params.key);
+    expect(first).not.toBe(second);
+    expect(vi.mocked(storage.putObject).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(repository.createWithDraftRecord).mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("removes the copy of the discarded record it replaces", async () => {
+    previousStorageRef = "org-1/old-copy";
+    await useCase.execute(UPLOAD);
+    expect(vi.mocked(storage.deleteObject).mock.calls).toEqual([["org-1/old-copy"]]);
+  });
+
+  it("creates no record when the copy cannot be stored", async () => {
     storage = buildStorage({ putObject: vi.fn().mockRejectedValue(new Error("storage down")) });
     useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
 
@@ -256,6 +299,7 @@ describe("UploadAssetUseCase", () => {
         filename: "contract.pdf",
       }),
     ).rejects.toThrow("storage down");
+    expect(repository.createWithDraftRecord).not.toHaveBeenCalled();
     expect(queue.send).not.toHaveBeenCalled();
   });
 
