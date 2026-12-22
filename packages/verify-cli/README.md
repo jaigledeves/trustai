@@ -51,7 +51,7 @@ ancrux-verify <archivo> --id <trustRecordId> [--api <url>] [--rpc <url>] [--json
 | `--id <id>` | Descarga la prueba desde `<api>/public/verify/<id>/proof`, con un tiempo máximo de 10 s. |
 | `--api <url>` | URL base de la API para `--id` (por defecto `https://trustaiapi-production.up.railway.app`). |
 | `--rpc <url>` | Endpoint JSON-RPC (por defecto `https://sepolia.base.org`). Tiempo máximo de 10 s por lectura. |
-| `--json` | Imprime el resultado legible por máquina (`outcome`, `exitCode`, `steps`) en lugar del texto. |
+| `--json` | Imprime el resultado legible por máquina (`outcome`, `exitCode`, `mode` si lo hay, `steps`) en lugar del texto. |
 | `-h`, `--help` | Muestra la ayuda. |
 
 Ejemplo con un PDF y una prueba cuyo `anchorHash` no está anclado:
@@ -69,6 +69,26 @@ Result: NOT VERIFIED (step anchored failed).
 
 La salida del CLI está en inglés; cada paso muestra sus datos completos
 (hashes, `chainId`, contrato, `txHash`, `blockNumber`, `anchoredAt`).
+
+## Modo de certificación
+
+Un registro `dtr-3` lleva anclado su modo (ADR-017). Cuando todos los pasos son
+correctos, el CLI lo muestra antes del resultado y, con `--json`, en el campo
+`mode`:
+
+| Modo | Qué significa |
+|---|---|
+| `full` | Ancrux recibió el archivo y el registro incluye un análisis de IA. El CLI no comprueba ese análisis. |
+| `private` | Ancrux nunca recibió el archivo: no pudo comprobar que fuera un PDF válido ni qué decía. |
+
+```text
+Mode: private. Ancrux never received the file, so it could not check that it is a valid PDF or what it says.
+Result: VERIFIED independently (file, proof package and chain agree).
+```
+
+Un registro `dtr-2` no tiene modo y no muestra esa línea. Un registro privado no
+se puede verificar subiendo el archivo a Ancrux: se comprueba con este CLI o en
+el navegador.
 
 ## Códigos de salida
 

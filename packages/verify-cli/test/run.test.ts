@@ -70,9 +70,9 @@ describe("runCli --proof (offline from Ancrux)", () => {
     expect(h.createChainReader).toHaveBeenCalledWith(DEFAULT_RPC_URL);
   });
 
-  it("keeps the block number of an ancrux-proof-2 package", async () => {
+  it.each(["full", "private"] as const)("reports the anchored mode of a dtr-3 record: %s", async (mode) => {
     const v1 = await buildProof();
-    const { anchorHash: _previous, ...dtr } = { ...v1.dtr, schemaVersion: "dtr-3" as const, mode: "full" as const };
+    const { anchorHash: _previous, ...dtr } = { ...v1.dtr, schemaVersion: "dtr-3" as const, mode };
     const proof = {
       ...v1,
       format: "ancrux-proof-2",
@@ -82,6 +82,7 @@ describe("runCli --proof (offline from Ancrux)", () => {
 
     expect(await runCli(["doc.pdf", "--proof", "proof.json"], h.deps)).toBe(0);
     expect(h.out()).toContain("blockNumber: 18734512");
+    expect(h.out()).toContain(`Mode: ${mode}`);
   });
 
   it("reports a hash the chain does not know as not verified, exit 1", async () => {

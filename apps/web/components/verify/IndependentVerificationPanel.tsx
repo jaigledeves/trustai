@@ -177,6 +177,9 @@ function VerificationReport({ result }: { result: IndependentVerificationResult 
         <p className="mt-1 text-sm">{copy.message}</p>
       </div>
       {hasAnswers ? <PlainAnswers steps={result.steps} /> : null}
+      {result.mode ? (
+        <p className="text-sm text-muted-foreground text-pretty">{t.modes[result.mode]}</p>
+      ) : null}
       <details className="group" open={startsOpen}>
         <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-primary marker:content-none">
           {t.detailsLabel}
