@@ -15,7 +15,12 @@ import { getProofPackage, proofPackageDownloadUrl } from "../../lib/api/public-v
 import { config } from "../../lib/config";
 import { truncateId } from "../../lib/format";
 import { cn } from "../../lib/utils";
-import { PLAIN_QUESTIONS, summarizeSteps, type PlainAnswer } from "../../lib/verify/plain-checks";
+import {
+  couldNotFinish,
+  PLAIN_QUESTIONS,
+  summarizeSteps,
+  type PlainAnswer,
+} from "../../lib/verify/plain-checks";
 import { VERDICT_SEVERITY_STYLES, type VerdictSeverity } from "../../lib/verify/verdict";
 import { Button } from "../ui/button";
 
@@ -25,8 +30,15 @@ interface IndependentVerificationPanelProps {
 
 const t = verifyDictionary.independent;
 
+/**
+ * What the banner says. `incomplete` splits off the `failed` runs that an
+ * interruption stopped, so a network problem never reads as a bad document.
+ */
+type BannerOutcome = VerificationOutcome | "incomplete";
+
 /** Outcome -> the shared verdict severity tokens (ADR-014). */
-const OUTCOME_SEVERITY: Record<VerificationOutcome, VerdictSeverity> = {
+const OUTCOME_SEVERITY: Record<BannerOutcome, VerdictSeverity> = {
+  incomplete: "pending",
   verified: "success",
   legacy: "pending",
   unavailable: "pending",
@@ -143,8 +155,10 @@ export function IndependentVerificationPanel({ id }: IndependentVerificationPane
 
 function VerificationReport({ result }: { result: IndependentVerificationResult }) {
   const titleId = useId();
-  const copy = t.outcomes[result.outcome];
-  const { role, className, Icon } = VERDICT_SEVERITY_STYLES[OUTCOME_SEVERITY[result.outcome]];
+  const banner: BannerOutcome =
+    result.outcome === "failed" && couldNotFinish(result.steps) ? "incomplete" : result.outcome;
+  const copy = t.outcomes[banner];
+  const { role, className, Icon } = VERDICT_SEVERITY_STYLES[OUTCOME_SEVERITY[banner]];
   // The other outcomes compared nothing, so there are no answers to give.
   const hasAnswers = result.outcome === "verified" || result.outcome === "failed";
   // Collapsed only when there is nothing in the steps the visitor must read.

@@ -36,3 +36,21 @@ export function summarizeSteps(
   }
   return answers;
 }
+
+/**
+ * Failures that say nothing about the document: the file could not be read,
+ * or the API or the blockchain did not answer. Anything that questions the
+ * evidence itself (a mismatch, a malformed proof, an unknown contract, the
+ * wrong network) is deliberately left out and stays a failed verification.
+ */
+const INTERRUPTION_CODES: ReadonlySet<StepCode> = new Set<StepCode>([
+  "file_unreadable",
+  "proof_fetch_error",
+  "proof_timeout",
+  "rpc_error",
+]);
+
+/** True when the check stopped on an interruption, so it reached no verdict. */
+export function couldNotFinish(steps: readonly VerificationStep[]): boolean {
+  return steps.some((step) => step.status === "failed" && INTERRUPTION_CODES.has(step.code));
+}

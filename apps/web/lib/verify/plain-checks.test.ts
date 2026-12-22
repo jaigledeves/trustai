@@ -1,6 +1,6 @@
 import type { StepCode, StepId, StepStatus, VerificationStep } from "@trustai/dtr-core";
 import { describe, expect, it } from "vitest";
-import { summarizeSteps } from "./plain-checks";
+import { couldNotFinish, summarizeSteps } from "./plain-checks";
 
 function step(id: StepId, status: StepStatus, code: StepCode): VerificationStep {
   return { id, status, code, facts: [] };
@@ -65,5 +65,31 @@ describe("summarizeSteps", () => {
       "unknown",
       "unknown",
     ]);
+  });
+});
+
+describe("couldNotFinish", () => {
+  it.each([
+    ["file", "file_unreadable"],
+    ["proof", "proof_fetch_error"],
+    ["proof", "proof_timeout"],
+    ["network", "rpc_error"],
+    ["anchored", "rpc_error"],
+  ] as const)("is true for an interruption (%s: %s)", (id, code) => {
+    expect(couldNotFinish([step(id, "failed", code)])).toBe(true);
+  });
+
+  it.each([
+    ["file", "file_not_pdf"],
+    ["file", "file_too_large"],
+    ["proof", "proof_invalid"],
+    ["coreHash", "core_mismatch"],
+    ["coreHash", "core_invalid"],
+    ["anchorHash", "anchor_hash_mismatch"],
+    ["network", "network_mismatch"],
+    ["contract", "contract_unknown"],
+    ["anchored", "not_anchored"],
+  ] as const)("is false when the evidence itself is wrong or suspicious (%s: %s)", (id, code) => {
+    expect(couldNotFinish([step(id, "failed", code)])).toBe(false);
   });
 });

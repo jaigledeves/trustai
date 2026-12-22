@@ -230,6 +230,11 @@ export const verifyDictionary = {
         title: "No verificado",
         message: "No pudimos confirmar todas las comprobaciones. Los detalles técnicos indican cuál falló y por qué.",
       },
+      incomplete: {
+        title: "No pudimos completar la verificación",
+        message:
+          "Un problema técnico interrumpió la comprobación. Esto no significa que tu documento sea falso. Prueba de nuevo en unos minutos.",
+      },
       legacy: {
         title: "Registro heredado",
         message:

@@ -130,7 +130,29 @@ describe("IndependentVerificationPanel", () => {
     expect(screen.getByText(t.detailsLabel).closest("details")).not.toHaveAttribute("open");
   });
 
-  it("shows a failed step and the failed outcome as an alert", async () => {
+  it("keeps the red alert when a check gave a negative answer", async () => {
+    runMock.mockResolvedValueOnce({
+      outcome: "failed",
+      steps: [
+        { id: "file", status: "ok", code: "file_pdf", facts: [] },
+        { id: "proof", status: "ok", code: "proof_ok", facts: [] },
+        { id: "coreHash", status: "failed", code: "core_mismatch", facts: [] },
+        skipped("anchorHash"),
+        skipped("network"),
+        skipped("contract"),
+        skipped("anchored"),
+      ],
+    });
+
+    await pickAndRun();
+
+    expect(await screen.findByRole("alert", { name: t.outcomes.failed.title })).toHaveTextContent(
+      t.outcomes.failed.message,
+    );
+    expect(screen.queryByText(t.outcomes.incomplete.title)).not.toBeInTheDocument();
+  });
+
+  it("shows a check that could not finish as incomplete, not as a rejected document", async () => {
     runMock.mockResolvedValueOnce({
       outcome: "failed",
       steps: [
@@ -151,7 +173,10 @@ describe("IndependentVerificationPanel", () => {
     expect(items[4]).toHaveTextContent(t.status.failed);
     expect(items[4]).toHaveTextContent(t.codes.rpc_error);
     expect(items[5]).toHaveTextContent(t.status.skipped);
-    expect(screen.getByRole("alert", { name: t.outcomes.failed.title })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: t.outcomes.incomplete.title })).toHaveTextContent(
+      t.outcomes.incomplete.message,
+    );
+    expect(screen.queryByText(t.outcomes.failed.title)).not.toBeInTheDocument();
     expect(list.closest("details")).toHaveAttribute("open");
 
     // An unreachable network is "could not check", never "not recorded".
