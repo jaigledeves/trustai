@@ -20,6 +20,7 @@
 
 - [x] T1 (S3, S4): `dtr-3` and `ancrux-proof-2` in `dtr-core`, ADR-017. Inline. RED 18 failed, GREEN 143 passed. Commit `1910221`. S3 is complete once T2 emits the format.
 - [x] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract. RED 13 failed, GREEN 390 passed; e2e pass; S-DTR-18 fails only inside its full file, also on main, because earlier tests leave the analysis queue busy (one job every 2 s).
+- [x] T2b: a discarded record does not block certifying the same file again. Inline. High risk: deletes the stored copy of a discarded record when the new one is private.
 - [ ] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline.
 - [ ] T4 (S4, S7, S8): CLI output and documentation. Inline.
 
@@ -33,3 +34,4 @@
 - Open for T3: a private record has no file name, so the list and the filename search show nothing for it.
 - 2026-12-22, independent verification of T2: no data, hash or compatibility defect. Fixed: a simultaneous upload could leave a stored copy behind a private record; concurrent duplicates returned 500; stale format names in the web, the CLI and the docs. Pre-existing and left open: concurrent confirms can return two different hashes, and a discarded record blocks certifying the same file again.
 - 2026-12-22, native review of T2 (`bd63b54`): approved. Follow-up fixed: a retry now removes a copy that a failed cleanup left behind.
+- 2026-12-22, user on PR #60: "dale". Merged and deployed. User on "si el único registro de ese archivo está descartado, se cree uno nuevo en el modo elegido": "dale" (T2b).

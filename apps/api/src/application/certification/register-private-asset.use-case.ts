@@ -1,11 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { CertificationMode } from "../../domain/trust-record.entity";
+import { assetStorageKey } from "../../domain/digital-asset.entity";
+import { TrustRecordState, type CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
   DuplicateAssetError,
   type AssetWithDraftRecord,
   type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
+import { STORAGE_PORT, type StoragePort } from "../../ports/storage.port";
 
 export interface RegisterPrivateAssetParams {
   organizationId: string;
@@ -37,29 +39,52 @@ export class RegisterPrivateAssetUseCase {
   constructor(
     @Inject(DIGITAL_ASSET_REPOSITORY_PORT)
     private readonly repository: DigitalAssetRepositoryPort,
+    @Inject(STORAGE_PORT)
+    private readonly storage: StoragePort,
   ) {}
 
   async execute(params: RegisterPrivateAssetParams): Promise<RegisterPrivateAssetResult> {
     // RF-012/INV-11: same org-scoped deduplication as an upload.
     const existing = await this.repository.findBySha256(params.organizationId, params.sha256);
-    if (existing) {
-      return toResult(existing, true);
+    if (existing && existing.state !== TrustRecordState.DISCARDED) {
+      return this.toDuplicate(existing, params);
     }
 
+    let created: AssetWithDraftRecord;
     try {
-      const created = await this.repository.createWithDraftRecord({
+      created = await this.repository.createWithDraftRecord({
         ...params,
         filename: null,
         storageRef: null,
         mode: "private",
       });
-      return toResult(created, false);
     } catch (err) {
       const winner =
         err instanceof DuplicateAssetError &&
         (await this.repository.findBySha256(params.organizationId, params.sha256));
       if (!winner) throw err;
-      return toResult(winner, true);
+      return this.toDuplicate(winner, params);
     }
+
+    // The discarded record may have been a full one, with a stored copy.
+    if (existing) {
+      await this.removeCopy(params);
+    }
+    return toResult(created, false);
+  }
+
+  private async toDuplicate(
+    existing: AssetWithDraftRecord,
+    params: RegisterPrivateAssetParams,
+  ): Promise<RegisterPrivateAssetResult> {
+    // Repairs a cleanup that failed in an earlier request.
+    if (existing.asset.storageRef === null) {
+      await this.removeCopy(params);
+    }
+    return toResult(existing, true);
+  }
+
+  private removeCopy({ organizationId, sha256 }: RegisterPrivateAssetParams): Promise<void> {
+    return this.storage.deleteObject(assetStorageKey(organizationId, sha256));
   }
 }

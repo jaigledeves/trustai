@@ -7,6 +7,7 @@ import {
   type AssetWithDraftRecord,
   type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
+import { TrustRecordState } from "../../domain/trust-record.entity";
 import type { EncryptionPort } from "../../ports/encryption.port";
 import type { QueuePort, TransactionHandle } from "../../ports/queue.port";
 import type { StoragePort } from "../../ports/storage.port";
@@ -39,6 +40,7 @@ function buildRepository(overrides: Partial<DigitalAssetRepositoryPort> = {}): D
         ),
         trustRecordId: "trust-record-1",
         mode: "full",
+        state: TrustRecordState.DRAFT,
       };
       if (onCreatedWithinTransaction) {
         await onCreatedWithinTransaction(FAKE_TX, {
@@ -263,6 +265,31 @@ describe("UploadAssetUseCase", () => {
     expect(result).toMatchObject({ trustRecordId: "private-record", duplicate: true });
     expect(storage.deleteObject).toHaveBeenCalledWith(`org-1/${REFERENCE_SHA256}`);
     expect(storage.putObject).not.toHaveBeenCalled();
+  });
+
+  it("starts a new record when the previous one was discarded", async () => {
+    repository = buildRepository({
+      findBySha256: vi.fn().mockResolvedValue({
+        asset: { id: "asset-1", storageRef: null },
+        trustRecordId: "discarded-record",
+        mode: "private",
+        state: TrustRecordState.DISCARDED,
+      }),
+    });
+    useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
+
+    const result = await useCase.execute({
+      organizationId: "org-1",
+      createdByUserId: "user-1",
+      buffer: PDF_BYTES,
+      mimeType: "application/pdf",
+      filename: "contract.pdf",
+    });
+
+    expect(result).toMatchObject({ trustRecordId: "trust-record-1", mode: "full", duplicate: false });
+    expect(storage.putObject).toHaveBeenCalledTimes(1);
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(queue.send).toHaveBeenCalledTimes(1);
   });
 
   it("cross-org same-hash independence: dedup lookup is scoped per organizationId (RF-012)", async () => {

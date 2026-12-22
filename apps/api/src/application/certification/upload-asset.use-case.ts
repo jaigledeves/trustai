@@ -1,7 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { ANALYZE_DOCUMENT_QUEUE } from "./jobs/analyze-document.handler";
-import type { CertificationMode } from "../../domain/trust-record.entity";
+import { assetStorageKey } from "../../domain/digital-asset.entity";
+import { TrustRecordState, type CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
   DuplicateAssetError,
@@ -46,13 +47,14 @@ export class UploadAssetUseCase {
     // afterward by any other code path.
     const sha256 = createHash("sha256").update(params.buffer).digest("hex");
 
-    const storageKey = `${params.organizationId}/${sha256}`;
+    const storageKey = assetStorageKey(params.organizationId, sha256);
 
     // RF-012/INV-11: dedup lookup is scoped to organizationId — the same
     // hash in a different org is never a duplicate (handled naturally by
     // the repository's org-scoped query, not by special-casing here).
     const existing = await this.repository.findBySha256(params.organizationId, sha256);
-    if (existing) {
+    // A discarded record does not block certifying the file again.
+    if (existing && existing.state !== TrustRecordState.DISCARDED) {
       return this.toDuplicate(existing, storageKey);
     }
 

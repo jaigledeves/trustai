@@ -1,13 +1,13 @@
 import type { DigitalAsset } from "../domain/digital-asset.entity";
-import type { CertificationMode } from "../domain/trust-record.entity";
+import type { CertificationMode, TrustRecordState } from "../domain/trust-record.entity";
 import type { TransactionHandle } from "./queue.port";
 
 export const DIGITAL_ASSET_REPOSITORY_PORT = Symbol("DigitalAssetRepositoryPort");
 
-/** The organization already has this `sha256` (INV-11): a concurrent request created it first. */
+/** The organization already has an active record for this `sha256` (INV-11): a concurrent request created it first. */
 export class DuplicateAssetError extends Error {
   constructor() {
-    super("The organization already has an asset with this sha256");
+    super("The organization already has an active record for this sha256");
     this.name = "DuplicateAssetError";
   }
 }
@@ -16,6 +16,7 @@ export interface AssetWithDraftRecord {
   asset: DigitalAsset;
   trustRecordId: string;
   mode: CertificationMode;
+  state: TrustRecordState;
 }
 
 export interface DigitalAssetRepositoryPort {
@@ -57,7 +58,9 @@ export interface DigitalAssetRepositoryPort {
    * transaction — `TransactionHandle` is the minimal structural type
    * needed for that, nothing Prisma-specific leaks past it.
    *
-   * Throws `DuplicateAssetError` when the organization already has the asset.
+   * When every record of an existing asset is DISCARDED, the asset is reused:
+   * it takes the new file data and gets a new DRAFT record. Throws
+   * `DuplicateAssetError` when the organization has an active record.
    */
   createWithDraftRecord(
     params: {

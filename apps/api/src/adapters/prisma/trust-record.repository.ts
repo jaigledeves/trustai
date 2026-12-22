@@ -17,7 +17,7 @@ import type {
   TrustRecordWithAssetAndAnchor,
 } from "../../ports/trust-record-repository.port";
 import type { TransactionHandle } from "../../ports/queue.port";
-import { toDomainMode } from "./certification-mode";
+import { toDomainMode, toDomainState } from "./trust-record-enums";
 import { PrismaService } from "./prisma.service";
 
 /**
@@ -117,7 +117,7 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
     return {
       items: records.map((record) => ({
         id: record.id,
-        state: this.toDomainState(record.state),
+        state: toDomainState(record.state),
         mode: toDomainMode(record.mode),
         filename: record.asset.filename,
         aiClassification: record.aiClassification,
@@ -257,7 +257,7 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
       record.assetId,
       record.assetHash,
       record.canonicalHash,
-      this.toDomainState(record.state),
+      toDomainState(record.state),
       record.versionNumber,
       record.aiSummary,
       record.aiClassification,
@@ -275,23 +275,6 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
       toDomainMode(record.mode),
       record.enrichmentSalt,
     );
-  }
-
-  private toDomainState(state: PrismaTrustRecord["state"]): TrustRecordState {
-    switch (state) {
-      case "DRAFT":
-        return TrustRecordState.DRAFT;
-      case "READY":
-        return TrustRecordState.READY;
-      case "ANCHORING":
-        return TrustRecordState.ANCHORING;
-      case "CERTIFIED":
-        return TrustRecordState.CERTIFIED;
-      case "FAILED":
-        return TrustRecordState.FAILED;
-      case "DISCARDED":
-        return TrustRecordState.DISCARDED;
-    }
   }
 
   private assetToDomain(record: PrismaDigitalAsset): DigitalAsset {

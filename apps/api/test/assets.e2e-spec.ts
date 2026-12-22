@@ -73,6 +73,9 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       app = moduleRef.createNestApplication();
       app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
       await app.init();
+      // supertest closes a server it started itself after each response, which
+      // would reset other concurrent requests.
+      await app.listen(0);
       prisma = moduleRef.get(PrismaService);
     });
 
@@ -293,9 +296,6 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
 
     it("S-ASSET-PRIVATE-RACE: concurrent upload and private requests share one record, and a private one keeps no copy (ADR-017)", async () => {
       const storage = app.get<StoragePort>(STORAGE_PORT, { strict: false });
-      // supertest closes a server it started itself after each response, which
-      // would reset the other concurrent requests.
-      await app.listen(0);
 
       await Promise.all(
         Array.from({ length: 8 }, async (_unused, i) => {
@@ -324,6 +324,66 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
           expect(stored).toBe(upload.body.mode === "full");
         }),
       );
+    }, 30_000);
+
+    it("S-ASSET-RECERTIFY: a discarded record does not block certifying the same file again, in either mode", async () => {
+      const storage = app.get<StoragePort>(STORAGE_PORT, { strict: false });
+      const user = await createAuthenticatedUser("asset-recertify");
+      const pdfBytes = Buffer.from(`%PDF-1.4 recertify ${Date.now()}-${Math.random()}`);
+      const sha256 = createHash("sha256").update(pdfBytes).digest("hex");
+      const auth = `Bearer ${user.accessToken}`;
+      const upload = () =>
+        request(app.getHttpServer())
+          .post("/assets")
+          .set("Authorization", auth)
+          .attach("file", pdfBytes, { filename: "again.pdf", contentType: "application/pdf" });
+      const register = (sizeBytes = pdfBytes.length) =>
+        request(app.getHttpServer())
+          .post("/assets/private")
+          .set("Authorization", auth)
+          .send({ sha256, mimeType: "application/pdf", sizeBytes });
+      const discard = (id: string) =>
+        request(app.getHttpServer()).post(`/trust-records/${id}/discard`).set("Authorization", auth).send();
+      const hasCopy = () =>
+        storage.getObject(`${user.organizationId}/${sha256}`).then(
+          () => true,
+          () => false,
+        );
+      const asset = () =>
+        prisma.digitalAsset.findUniqueOrThrow({
+          where: { organizationId_sha256: { organizationId: user.organizationId, sha256 } },
+        });
+
+      const full = await upload();
+      expect(await hasCopy()).toBe(true);
+      expect((await discard(full.body.trustRecordId)).status).toBeLessThan(300);
+
+      // Full -> private: the copy and the file name are gone.
+      const priv = await register(1);
+      expect(priv.body).toMatchObject({ mode: "private", duplicate: false });
+      expect(priv.body.trustRecordId).not.toBe(full.body.trustRecordId);
+      expect(await hasCopy()).toBe(false);
+      expect(await asset()).toMatchObject({ storageRef: null, filename: null });
+      expect((await discard(priv.body.trustRecordId)).status).toBeLessThan(300);
+
+      // Private -> full: the verified size replaces the declared one. Two at once share one record.
+      const [first, second] = await Promise.all([upload(), upload()]);
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(first.body.trustRecordId).toBe(second.body.trustRecordId);
+      expect([first.body.duplicate, second.body.duplicate].sort()).toEqual([false, true]);
+      expect(first.body.mode).toBe("full");
+      expect(await hasCopy()).toBe(true);
+      expect(await asset()).toMatchObject({ filename: "again.pdf", sizeBytes: pdfBytes.length });
+
+      const records = await prisma.trustRecord.findMany({
+        where: { asset: { organizationId: user.organizationId } },
+        orderBy: { createdAt: "asc" },
+      });
+      expect(records.map((r) => [r.mode, r.state])).toEqual([
+        ["FULL", "DISCARDED"],
+        ["PRIVATE", "DISCARDED"],
+        ["FULL", "DRAFT"],
+      ]);
     }, 30_000);
   },
 );

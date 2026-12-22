@@ -9,7 +9,7 @@ import {
 } from "../../ports/digital-asset-repository.port";
 import type { CertificationMode } from "../../domain/trust-record.entity";
 import type { TransactionHandle } from "../../ports/queue.port";
-import { toDomainMode, toPrismaMode } from "./certification-mode";
+import { toDomainMode, toDomainState, toPrismaMode } from "./trust-record-enums";
 import { PrismaService } from "./prisma.service";
 
 /**
@@ -48,6 +48,7 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
       asset: this.toDomain(record),
       trustRecordId: record.trustRecords[0]!.id,
       mode: toDomainMode(record.trustRecords[0]!.mode),
+      state: toDomainState(record.trustRecords[0]!.state),
     };
   }
 
@@ -71,26 +72,36 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
       // Uploaded bytes are already hashed, encrypted, and durably stored by
       // the time this runs, and a private asset has none (ADR-017), so the
       // asset is created directly as READY.
-      const asset = await tx.digitalAsset
-        .create({
-          data: {
-            sha256: params.sha256,
-            mimeType: params.mimeType,
-            sizeBytes: params.sizeBytes,
-            filename: params.filename,
-            storageRef: params.storageRef,
-            status: "READY",
-            organizationId: params.organizationId,
-            createdByUserId: params.createdByUserId,
-          },
-        })
-        .catch((err: unknown) => {
-          // The only unique constraint on this insert is (organizationId, sha256).
-          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-            throw new DuplicateAssetError();
-          }
-          throw err;
-        });
+      const fileData = {
+        mimeType: params.mimeType,
+        sizeBytes: params.sizeBytes,
+        filename: params.filename,
+        storageRef: params.storageRef,
+        createdByUserId: params.createdByUserId,
+      };
+      const discardedId = await this.lockDiscardedAsset(tx, params.organizationId, params.sha256);
+      const asset = discardedId
+        ? await tx.digitalAsset.update({
+            where: { id: discardedId },
+            // `createdAt` is shown as the upload time of the current record.
+            data: { ...fileData, createdAt: new Date() },
+          })
+        : await tx.digitalAsset
+            .create({
+              data: {
+                ...fileData,
+                sha256: params.sha256,
+                status: "READY",
+                organizationId: params.organizationId,
+              },
+            })
+            .catch((err: unknown) => {
+              // The only unique constraint on this insert is (organizationId, sha256).
+              if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+                throw new DuplicateAssetError();
+              }
+              throw err;
+            });
 
       const draftTrustRecord = await tx.trustRecord.create({
         data: {
@@ -120,7 +131,34 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
       asset: this.toDomain(assetRecord),
       trustRecordId: trustRecord.id,
       mode: toDomainMode(trustRecord.mode),
+      state: toDomainState(trustRecord.state),
     };
+  }
+
+  /**
+   * Id of the existing asset when all its records are DISCARDED, null when
+   * there is no asset. The row lock makes concurrent requests wait here, so
+   * only one of them reuses the asset and the rest see its new record.
+   */
+  private async lockDiscardedAsset(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    sha256: string,
+  ): Promise<string | null> {
+    const [locked] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "digital_assets"
+      WHERE "organizationId" = ${organizationId} AND "sha256" = ${sha256}
+      FOR UPDATE`;
+    if (!locked) {
+      return null;
+    }
+    const active = await tx.trustRecord.count({
+      where: { assetId: locked.id, state: { not: "DISCARDED" } },
+    });
+    if (active > 0) {
+      throw new DuplicateAssetError();
+    }
+    return locked.id;
   }
 
   private toDomain(record: PrismaDigitalAsset): DigitalAsset {

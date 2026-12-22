@@ -4,6 +4,11 @@ export enum AssetStatus {
   DELETED = "DELETED",
 }
 
+/** One key per file and organization: a new copy replaces the previous one. */
+export function assetStorageKey(organizationId: string, sha256: string): string {
+  return `${organizationId}/${sha256}`;
+}
+
 /**
  * Zero framework imports (hexagonal domain layer). `sha256` is computed
  * exactly once at ingestion and never recomputed afterward (INV-10) —
