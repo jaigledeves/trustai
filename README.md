@@ -23,7 +23,7 @@ producto e ingeniería, en [`docs/`](docs/TDD-Index.md).
 | Presentación / slides | https://ancrux.vercel.app/slides |
 | Verificación pública de un DTR de ejemplo | https://ancrux.vercel.app/verify/23b34471-d804-4836-8c91-a0871b20095e |
 | Salud de la API | https://trustaiapi-production.up.railway.app/health |
-| Contrato de anclaje (Base Sepolia) | [`0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22`](https://sepolia.basescan.org/address/0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22) |
+| Contrato de anclaje (Base Sepolia) | [`0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22`](https://sepolia.basescan.org/address/0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22) · [código verificado](https://repo.sourcify.dev/84532/0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22) |
 
 > Para recorrer el flujo de certificación con login, consulta
 > [**acceso a la demo**](#acceso-a-la-demo) al final del README.

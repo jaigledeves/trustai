@@ -2,7 +2,7 @@
 /**
  * Seeds a pre-verified demo user so a reviewer can log in and run the full
  * certify flow without needing the email-verification token (the stub
- * notifier only LOGS the token, it never sends a real email — see
+ * notifier never sends a real email — see
  * apps/api/src/adapters/notification/stub-notification.adapter.ts).
  *
  * Strategy (two steps, reusing the real code path for the hard parts):
@@ -58,7 +58,8 @@ async function main() {
 
   console.log("\nDemo user ready to log in:");
   console.log(`  Email:    ${email}`);
-  console.log(`  Password: ${password}`);
+  // Never print the password: terminal and CI output is often kept.
+  console.log("  Password: the DEMO_PASSWORD value (or the default in this script)");
 }
 
 main().catch((error) => {
