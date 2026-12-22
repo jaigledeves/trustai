@@ -1,0 +1,6 @@
+# RFC 9116. Renew "Expires" before the date below (steps in SECURITY.md).
+Contact: https://github.com/jaigledeves/trustai/security/advisories/new
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: es, en
+Canonical: https://ancrux.vercel.app/.well-known/security.txt
+Policy: https://github.com/jaigledeves/trustai/blob/main/SECURITY.md

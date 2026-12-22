@@ -374,6 +374,16 @@ CORS y Cabeceras de seguridad).
   [packages/verify-cli](../packages/verify-cli/README.md)). Qué demuestra
   esa verificación y qué no: [15-Posicionamiento.md](15-Posicionamiento.md).
 
+## 11bis. Controles del repositorio
+
+| Control | Dónde |
+|---|---|
+| Análisis estático (CodeQL) | Configuración predeterminada de GitHub |
+| Alertas de dependencias vulnerables | Dependabot; actualizaciones mensuales en `.github/dependabot.yml` |
+| Detección de secretos y bloqueo al hacer push | Configuración de GitHub |
+| SBOM | Exportación SPDX desde el grafo de dependencias de GitHub |
+| Aviso privado de vulnerabilidades | `SECURITY.md` y `/.well-known/security.txt` (tiene fecha de vencimiento) |
+
 ## 12. Hallazgos de la revisión de seguridad (2026-10-04)
 
 Revisión de código enfocada en las fases A a D, sin pruebas contra

@@ -107,7 +107,7 @@ Objetivo de cobertura: 100%. Con 15 líneas efectivas no hay excusa.
 |---|---|
 | Red MVP | Base Sepolia (testnet, chainId 84532) — ADR-003 |
 | Toolchain | Foundry (`smart-contracts/script/Deploy.s.sol`, `forge script` para deploy reproducible) |
-| Verificación de código | Publicar código fuente en el explorador (Basescan) tras el deploy — sin esto, RNF-032 cojea |
+| Verificación de código | Publicar código fuente en un verificador público (Sourcify, Basescan) tras el deploy — sin esto, RNF-032 cojea |
 | Registro | **Ya desplegado**: `0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22` (recibo en `smart-contracts/broadcast/Deploy.s.sol/84532/run-latest.json`); configurado como `ANCHOR_CONTRACT_ADDRESS` en la API (docs/12-Deployment.md) |
 | Wallet del worker | Clave en secreto de entorno (RNF-005); wallet dedicada solo para anclar, sin fondos más allá del gas necesario |
 | Confirmaciones | El worker espera 2 confirmaciones antes de marcar `CERTIFIED` (INV-32) |
@@ -188,7 +188,8 @@ demo del tribunal.
 - [x] Batching Merkle soportado sin cambios de contrato
 - [x] Implementación + suite de tests (`smart-contracts/test/AnchorRegistry.t.sol`)
 - [x] Desplegado en Base Sepolia (`0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22`) y validado con e2e "live" contra la red real
-- [ ] Verificación del código fuente en Basescan — pendiente de confirmar (no verificable desde el repo; revisar manualmente antes de la demo)
+- [x] Código fuente verificado con coincidencia exacta en [Sourcify](https://repo.sourcify.dev/84532/0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22) y visible en [Blockscout](https://base-sepolia.blockscout.com/address/0xe6738fb0aF94822a3831c8e0a65b5C6d20607C22?tab=contract) (2026-12-22)
+- [ ] Verificación en Basescan — sin confirmar; requiere una API key propia
 - [ ] Revisión de seguridad ligera antes de mainnet (post-MVP; sigue aplicando, Base Sepolia es solo testnet)
 
 ## Próximo Documento
