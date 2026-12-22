@@ -70,19 +70,37 @@ describe("runCli --proof (offline from Ancrux)", () => {
     expect(h.createChainReader).toHaveBeenCalledWith(DEFAULT_RPC_URL);
   });
 
-  it.each(["full", "private"] as const)("reports the anchored mode of a dtr-3 record: %s", async (mode) => {
+  /** The same proof as an `ancrux-proof-2` package of a dtr-3 record. */
+  async function buildProofV2(mode: "full" | "private") {
     const v1 = await buildProof();
     const { anchorHash: _previous, ...dtr } = { ...v1.dtr, schemaVersion: "dtr-3" as const, mode };
-    const proof = {
+    return {
       ...v1,
       format: "ancrux-proof-2",
       dtr: { ...dtr, anchorHash: await computeDtr3AnchorHash(dtr) },
     };
-    const h = harness({ files: { "doc.pdf": PDF_BYTES, "proof.json": encode(proof) } });
+  }
 
-    expect(await runCli(["doc.pdf", "--proof", "proof.json"], h.deps)).toBe(0);
-    expect(h.out()).toContain("blockNumber: 18734512");
-    expect(h.out()).toContain(`Mode: ${mode}`);
+  it.each(["full", "private"] as const)(
+    "reports the anchored mode and the block number of an ancrux-proof-2 package: %s",
+    async (mode) => {
+      const h = harness({ files: { "doc.pdf": PDF_BYTES, "proof.json": encode(await buildProofV2(mode)) } });
+
+      expect(await runCli(["doc.pdf", "--proof", "proof.json"], h.deps)).toBe(0);
+      expect(h.out()).toContain("blockNumber: 18734512");
+      expect(h.out()).toContain(`Mode: ${mode}`);
+    },
+  );
+
+  it.each([[[]], [["--json"]]])("never shows the mode of a record that is not anchored %j", async (flags) => {
+    const h = harness({
+      files: { "doc.pdf": PDF_BYTES, "proof.json": encode(await buildProofV2("private")) },
+      chain: fakeChain({ isAnchored: vi.fn(async () => false), anchoredAt: vi.fn(async () => 0n) }),
+    });
+
+    expect(await runCli(["doc.pdf", "--proof", "proof.json", ...flags], h.deps)).toBe(1);
+    expect(h.out()).toMatch(/not[_ ]anchored/);
+    expect(h.out()).not.toMatch(/mode/i);
   });
 
   it("reports a hash the chain does not know as not verified, exit 1", async () => {

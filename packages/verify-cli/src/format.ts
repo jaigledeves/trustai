@@ -94,6 +94,7 @@ export function formatText(result: IndependentVerificationResult, extras: ProofE
     if (step.warning === "timestamp_mismatch") lines.push(`${" ".repeat(11)} ${TIMESTAMP_WARNING}`);
   }
   lines.push("");
+  // dtr-core sets `mode` only when every step is ok: before that it is not proven.
   if (result.mode) lines.push(MODE_MESSAGES[result.mode]);
   lines.push(finalLine(result));
   return `${lines.join("\n")}\n`;

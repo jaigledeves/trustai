@@ -22,7 +22,7 @@
 - [x] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract. RED 13 failed, GREEN 390 passed; e2e pass; S-DTR-18 fails only inside its full file, also on main, because earlier tests leave the analysis queue busy (one job every 2 s).
 - [x] T2b: a discarded record does not block certifying the same file again. Inline. High risk: deletes the stored copy of a discarded record when the new one is private.
 - [x] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline. RED 19 failed, GREEN 472 passed; private flow checked end to end in a real browser. Branch `feat/private-proof-web`.
-- [x] T4 (S4, S7, S8): CLI output and documentation. Inline. RED 9 failed, GREEN 44 CLI and 476 web. Branch `feat/private-proof-docs`.
+- [x] T4 (S4, S7, S8): CLI output and documentation. Inline. RED 9 failed, GREEN 46 CLI and 476 web. Branch `feat/private-proof-docs`.
 
 ## Log
 
@@ -46,3 +46,4 @@
 - 2026-12-22, user on "¿Mergeo el #62 y sigo con la última entrega?": "dale". PR #62 merged (`a32c296`) and live.
 - T4 decisions: the CLI and the browser panel show the anchored mode only when every step is correct, because only then is it proven. The JSON output gains an optional `mode`. The built CLI verified a real private record created with the local services.
 - T4 also fixed: `15-Posicionamiento.md` used the name `ancrux-proof-2` for a future idea (now `ancrux-proof-3`); ADR-012 to ADR-017 were missing in `docs/architecture/decisions.md`; one broken link in the README.
+- 2026-12-22, native review of T4 (`f57b399`): approved. Its four suggestions were applied: a test that an unproven mode is never shown, a comment on that rule, and two clearer test names.

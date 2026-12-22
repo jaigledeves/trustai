@@ -388,7 +388,7 @@ describe("dictionaries/es", () => {
       );
     });
 
-    it("the landing never says that every document is uploaded, stored or analyzed (ADR-017)", () => {
+    it("the landing texts about uploading, storing and analyzing mention the certification mode (ADR-017)", () => {
       expect(landingDictionary.how.steps[0].description).toMatch(/privada/i);
       expect(landingDictionary.how.steps[1].description).toMatch(/completa/i);
       expect(landingDictionary.verificationDemo.description).toMatch(/privada/i);
