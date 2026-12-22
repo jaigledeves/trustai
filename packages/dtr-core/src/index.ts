@@ -73,6 +73,7 @@ export {
 } from "./anchor-registry.js";
 export {
   MAX_FILE_BYTES,
+  detectMimeType,
   runIndependentVerification,
   type ChainReader,
   type FactKey,
