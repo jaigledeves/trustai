@@ -6,6 +6,9 @@
 export const certifyDictionary = {
   stepper: {
     uploadLabel: "Subida",
+    /** Private records (ADR-017) have these two instead of upload, analysis and review. */
+    fingerprintLabel: "Huella",
+    confirmLabel: "Confirmación",
     analysisLabel: "Análisis de IA",
     reviewLabel: "Revisión",
     anchorLabel: "Anclaje",
@@ -15,6 +18,8 @@ export const certifyDictionary = {
     filenameFallback: "Documento sin nombre de archivo",
     sizeLabel: "Tamaño",
     uploadedAtLabel: "Subido el",
+    privateLabel: "Documento privado",
+    registeredAtLabel: "Registrado el",
   },
   navigation: {
     backToList: "Volver a mis DTR",
@@ -25,13 +30,45 @@ export const certifyDictionary = {
     dropHint: "o arrástralo aquí",
     fileSizeLabel: "Tamaño: {size}",
     aiNotice:
-      "Al subir el documento, su texto se envía a OpenAI para generar el resumen, la clasificación y el idioma. No subas documentos cuyo contenido no puedas compartir con ese proveedor.",
+      "Al subir el documento, su texto se envía a OpenAI para generar el resumen, la clasificación y el idioma. Si no puedes compartir su contenido con ese proveedor, elige la certificación privada.",
     submit: "Subir documento",
     errorNotPdf: "Solo se aceptan archivos PDF.",
     errorTooLarge: "El archivo es demasiado grande. Prueba con un PDF más pequeño.",
     duplicateNotice:
       "Ya existe un documento igual certificado en tu organización. Te llevamos al registro existente.",
+    duplicateOtherModeNotice:
+      "Este archivo ya tiene un registro en tu organización, con el otro modo de certificación. Te llevamos a él. El modo no se puede cambiar; si el registro todavía es un borrador, puedes descartarlo y certificar el archivo de nuevo.",
     errorGeneric: "No pudimos subir el documento. Prueba de nuevo.",
+  },
+  modes: {
+    legend: "¿Cómo quieres certificarlo?",
+    full: {
+      label: "Completa",
+      description:
+        "Subes el archivo. Ancrux guarda una copia cifrada y la IA propone un resumen y una clasificación.",
+    },
+    private: {
+      label: "Privada",
+      description:
+        "El archivo no sale de tu dispositivo. Ancrux solo recibe su huella, su tamaño y su tipo.",
+    },
+  },
+  /** Private certification (ADR-017): what the user must know before confirming. */
+  privateMode: {
+    title: "Certificación privada",
+    intro: "Tu archivo no salió de tu dispositivo. Ancrux solo recibió su huella, su tamaño y su tipo.",
+    limits: [
+      "Ancrux no puede comprobar que el archivo sea un PDF válido ni qué dice.",
+      "Ancrux no guarda una copia. Conserva el archivo original sin cambios: lo necesitarás para verificarlo.",
+      "Ancrux tampoco recibe el nombre del archivo, así que no lo verás en tu lista.",
+    ],
+    submit: "Certificar sin subir el archivo",
+    errorTooLarge: "El archivo supera los 10 MB, el tamaño máximo que se puede certificar.",
+    errorFingerprint: "No pudimos leer el archivo ni calcular su huella en tu navegador. Prueba de nuevo.",
+    errorGeneric: "No pudimos registrar el documento. Prueba de nuevo.",
+    confirmConflict: "El registro cambió mientras lo confirmabas. Recarga la página para ver su estado.",
+    frozenHashDisclosure:
+      "Es el hash SHA-256, con serialización canónica (RFC 8785), que combina la huella de tu archivo con el modo y la fecha de la certificación. Queda anclado en la blockchain y permite detectar criptográficamente cualquier modificación posterior del archivo.",
   },
   review: {
     title: "Revisión de IA",

@@ -8,11 +8,11 @@ import {
 
 type AnalysisPollInput = Pick<
   TrustRecordDetail,
-  "state" | "aiSummary" | "analysisFailureReason"
+  "state" | "mode" | "aiSummary" | "analysisFailureReason"
 >;
 
 function record(overrides: Partial<AnalysisPollInput> = {}): AnalysisPollInput {
-  return { state: "DRAFT", aiSummary: null, analysisFailureReason: null, ...overrides };
+  return { state: "DRAFT", mode: "full", aiSummary: null, analysisFailureReason: null, ...overrides };
 }
 
 describe("isAnalysisPending / resolveAnalysisRefetchInterval (pure — spec: AI Analysis Display, never a silent DRAFT stall)", () => {
@@ -50,5 +50,12 @@ describe("isAnalysisPending / resolveAnalysisRefetchInterval (pure — spec: AI 
 
   it("gives up (stops polling) once the attempt cap is reached, even while still pending (no infinite polling)", () => {
     expect(resolveAnalysisRefetchInterval(record(), MAX_ANALYSIS_POLL_ATTEMPTS)).toBe(false);
+  });
+});
+
+describe("private records (ADR-017)", () => {
+  it("never waits for an analysis that does not exist", () => {
+    expect(isAnalysisPending(record({ mode: "private" }))).toBe(false);
+    expect(resolveAnalysisRefetchInterval(record({ mode: "private" }), 0)).toBe(false);
   });
 });

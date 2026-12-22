@@ -7,6 +7,12 @@ import { useConfirm } from "../../lib/api/hooks/useConfirm";
 import { Button } from "../ui/button";
 import { StatusPanel } from "../ui/status-panel";
 
+interface ConfirmButtonProps {
+  id: string;
+  /** Replaces the default 409 text, which assumes that there is an analysis. */
+  conflictMessage?: string;
+}
+
 /**
  * Confirm step (spec: "Confirm (DRAFT -> READY)"). On success `useConfirm`
  * writes `state: READY` + `canonicalHash` into the shared query cache; the
@@ -15,7 +21,7 @@ import { StatusPanel } from "../ui/status-panel";
  * surface — the frozen-hash display is the shell's (it must survive the
  * DRAFT -> READY unmount).
  */
-export function ConfirmButton({ id }: { id: string }) {
+export function ConfirmButton({ id, conflictMessage }: ConfirmButtonProps) {
   const confirm = useConfirm(id);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +31,11 @@ export function ConfirmButton({ id }: { id: string }) {
       await confirm.mutateAsync();
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(mapApiError(err.status, "confirm"));
+        setError(
+          err.status === 409 && conflictMessage
+            ? conflictMessage
+            : mapApiError(err.status, "confirm"),
+        );
       } else {
         throw err;
       }

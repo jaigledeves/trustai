@@ -59,6 +59,7 @@ describe("DtrsListPage (spec: web-dtr-list — filtered & paginated list)", () =
         {
           id: "tr-1",
           state: "CERTIFIED",
+          mode: "full",
           filename: "doc.pdf",
           aiClassification: "Contrato",
           createdAt: "2026-01-01T00:00:00.000Z",

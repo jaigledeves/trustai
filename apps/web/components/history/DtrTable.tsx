@@ -30,7 +30,8 @@ interface DtrTableProps {
  * Org-scoped DTR list table (spec: web-history — "Org-Scoped DTR List").
  * Renders document/classification/state/creation date per row. The
  * document cell links to the detail using the human-meaningful filename;
- * a truncated id is only a fallback for legacy rows with no filename
+ * a truncated id is only a fallback for rows with no filename: legacy ones,
+ * and private ones (ADR-017), which also say so
  * (spec: web-visual-coherence — "Truncated Yet Accessible Record IDs").
  * `total === 0` renders an empty state with a CTA into `/dtrs/new`
  * instead of a blank table (spec: web-visual-coherence — "History
@@ -87,15 +88,25 @@ export function DtrTable({ items, total, hasActiveFilter = false }: DtrTableProp
                     ? "text-sm font-medium text-primary underline-offset-4 hover:underline"
                     : "font-mono text-sm font-medium text-primary underline-offset-4 hover:underline"
                 }
-                aria-label={item.filename ?? item.id}
+                aria-label={
+                  item.filename ??
+                  (item.mode === "private"
+                    ? `${historyDictionary.list.privateDocument} ${item.id}`
+                    : item.id)
+                }
               >
+                {item.mode === "private" ? (
+                  <span className="mr-2 font-sans">{historyDictionary.list.privateDocument}</span>
+                ) : null}
                 {item.filename ?? truncateId(item.id)}
               </Link>
             </TableCell>
             <TableCell>
               {item.aiClassification ?? (
                 <span className="text-muted-foreground">
-                  {historyDictionary.list.classificationPending}
+                  {item.mode === "private"
+                    ? historyDictionary.list.classificationPrivate
+                    : historyDictionary.list.classificationPending}
                 </span>
               )}
             </TableCell>

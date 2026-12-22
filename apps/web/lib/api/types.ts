@@ -17,12 +17,17 @@ export interface RegisterResponse {
   ok: true;
 }
 
+/** Mirrors `CertificationMode` (ADR-017): a private record holds no file, name or analysis. */
+export type CertificationMode = "full" | "private";
+
 export type TrustRecordState = "DRAFT" | "READY" | "ANCHORING" | "CERTIFIED" | "FAILED" | "DISCARDED";
 
 /** Mirrors `UploadAssetResponseDto` (apps/api/src/modules/assets/dto/upload-asset-response.dto.ts). */
 export interface UploadAssetResponse {
   assetId: string;
   trustRecordId: string;
+  /** Mode of the returned record: a duplicate keeps the one it was created with. */
+  mode: CertificationMode;
   /** true when an asset with this SHA-256 already existed in this org (RF-012). */
   duplicate: boolean;
 }
@@ -51,6 +56,7 @@ export interface TrustRecordAssetDetail {
 export interface TrustRecordDetail {
   id: string;
   assetId: string;
+  mode: CertificationMode;
   state: TrustRecordState;
   canonicalHash: string | null;
   versionNumber: number;
@@ -93,6 +99,7 @@ export interface AnchorTrustRecordResponse {
 export interface TrustRecordListItem {
   id: string;
   state: TrustRecordState;
+  mode: CertificationMode;
   filename: string | null;
   aiClassification: string | null;
   createdAt: string;
@@ -125,6 +132,7 @@ export interface VerifyChainAnchorInfo {
  */
 export interface VerifyHashResponse {
   verdict: VerifyVerdict;
+  mode: CertificationMode;
   documentIntegrity: boolean;
   chainAnchor: VerifyChainAnchorInfo | null;
   explanation: string;

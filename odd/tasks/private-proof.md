@@ -21,7 +21,7 @@
 - [x] T1 (S3, S4): `dtr-3` and `ancrux-proof-2` in `dtr-core`, ADR-017. Inline. RED 18 failed, GREEN 143 passed. Commit `1910221`. S3 is complete once T2 emits the format.
 - [x] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract. RED 13 failed, GREEN 390 passed; e2e pass; S-DTR-18 fails only inside its full file, also on main, because earlier tests leave the analysis queue busy (one job every 2 s).
 - [x] T2b: a discarded record does not block certifying the same file again. Inline. High risk: deletes the stored copy of a discarded record when the new one is private.
-- [ ] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline.
+- [x] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline. RED 19 failed, GREEN 472 passed; private flow checked end to end in a real browser. Branch `feat/private-proof-web`.
 - [ ] T4 (S4, S7, S8): CLI output and documentation. Inline.
 
 ## Log
@@ -39,3 +39,7 @@
 - 2026-12-22, recheck of `8fe0761`: the findings are fixed (0 bad in 400 rounds, before 40), but storing the copy inside the transaction exhausted a small connection pool (3 connections, 40 uploads, 1 s storage: 10 errors). Final design: each upload has its own storage key and is stored before the transaction; only the removal of a replaced copy stays inside. Same measurement: 50 uploads, no errors, 1.5 s. Searching by file name no longer matches private records. GREEN 404 unit and e2e, except the known `S-DTR-18`.
 - Accepted limit: a storage failure while removing the losing copy of a simultaneous upload leaves an encrypted object that no record refers to. It is logged.
 - 2026-12-22, native review of T2b (`7076a1b`): approved. Follow-up fixed: an upload that fails for any other reason also removes its copy, unless the record was in fact created.
+- 2026-12-22, user on "¿Mergeo el #61 y sigo con la pantalla?": "dale". PR #61 merged (`42d4091`) and deployed.
+- T3 decisions: full stays the default mode. The browser checks the size and the PDF signature before hashing, because a file that fails them could be certified but never verified. A duplicate opens the existing record and says if it has the other mode. The public page of a private record offers only the independent verification.
+- T3 also fixed: the public page said "El archivo que subiste coincide" before anyone uploaded a file; a duplicate of a certified record showed no notice; `e2e/public-verify.spec.ts` looked for a text that no longer existed (CI does not run these specs).
+- 2026-12-22, T3 checked with the real API, PostgreSQL, MinIO and a local chain: record certified as `dtr-3` with no copy and no name; no request carried the file, its name or its content; a visitor verified it and sent POST requests only to the chain.

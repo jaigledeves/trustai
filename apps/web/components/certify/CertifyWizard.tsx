@@ -16,6 +16,7 @@ import { AnchorPoller } from "./AnchorPoller";
 import { ConfirmButton } from "./ConfirmButton";
 import { DiscardDraftButton } from "./DiscardDraftButton";
 import { DocumentContextHeader } from "./DocumentContextHeader";
+import { PrivateModeLimits } from "./PrivateModeLimits";
 import { hasAnalysisFailed, ReviewStep } from "./ReviewStep";
 import { resolveWizardSteps } from "./wizard-step";
 import { WizardStepper } from "./WizardStepper";
@@ -23,7 +24,6 @@ import { WizardStepper } from "./WizardStepper";
 interface CertifyWizardProps {
   id: string;
   initialRecord: TrustRecordDetail;
-  showDuplicateNotice?: boolean;
 }
 
 /**
@@ -41,7 +41,7 @@ interface CertifyWizardProps {
  * a review form frozen against an empty snapshot (a silent DRAFT stall the
  * spec explicitly forbids).
  */
-export function CertifyWizard({ id, initialRecord, showDuplicateNotice }: CertifyWizardProps) {
+export function CertifyWizard({ id, initialRecord }: CertifyWizardProps) {
   // Count ONLY real poll fetches, not `dataUpdatedAt` bumps: `initialData`
   // hydration and any `setQueryData` cache write also stamp `dataUpdatedAt`
   // without an API poll, so counting those could trip the give-up cap without a
@@ -56,6 +56,7 @@ export function CertifyWizard({ id, initialRecord, showDuplicateNotice }: Certif
 
   const current = record ?? initialRecord;
   const state = current.state;
+  const isPrivate = current.mode === "private";
   const analysisPollCapReached = analysisPollAttempts >= MAX_ANALYSIS_POLL_ATTEMPTS;
 
   return (
@@ -74,12 +75,8 @@ export function CertifyWizard({ id, initialRecord, showDuplicateNotice }: Certif
           Document Context") + 5-step progress indicator (spec: "Five-Step
           Progress Indicator") — both render unconditionally above the
           phase branch below, in every state. */}
-      <DocumentContextHeader asset={current.asset} />
+      <DocumentContextHeader asset={current.asset} mode={current.mode} />
       <WizardStepper steps={resolveWizardSteps(current)} />
-
-      {showDuplicateNotice ? (
-        <StatusPanel variant="info">{certifyDictionary.upload.duplicateNotice}</StatusPanel>
-      ) : null}
 
       {current.canonicalHash ? (
         // Frozen evidence (INV-22/24): once confirm sets it, the hash stays
@@ -106,7 +103,9 @@ export function CertifyWizard({ id, initialRecord, showDuplicateNotice }: Certif
               </span>
             </summary>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              {certifyDictionary.confirm.frozenHashDisclosure}
+              {isPrivate
+                ? certifyDictionary.privateMode.frozenHashDisclosure
+                : certifyDictionary.confirm.frozenHashDisclosure}
             </p>
           </details>
           <code className="block break-all rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono text-sm">
@@ -130,7 +129,17 @@ export function CertifyWizard({ id, initialRecord, showDuplicateNotice }: Certif
           </div>
         </>
       ) : state === "DRAFT" ? (
-        isAnalysisPending(current) ? (
+        isPrivate ? (
+          <>
+            <section className="flex flex-col gap-2">
+              <h2 className="text-lg font-semibold">{certifyDictionary.privateMode.title}</h2>
+              <p className="text-sm text-pretty">{certifyDictionary.privateMode.intro}</p>
+              <PrivateModeLimits />
+            </section>
+            <ConfirmButton id={id} conflictMessage={certifyDictionary.privateMode.confirmConflict} />
+            <DiscardDraftButton id={id} />
+          </>
+        ) : isAnalysisPending(current) ? (
           <>
             <StatusPanel variant={analysisPollCapReached ? "info" : "pending"}>
               {analysisPollCapReached

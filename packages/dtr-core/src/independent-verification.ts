@@ -153,7 +153,8 @@ const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 const PDF_MIME_TYPE = "application/pdf";
 const UNKNOWN_MIME_TYPE = "application/octet-stream";
 
-function detectMimeType(bytes: Uint8Array): string {
+/** The type that a verifier will derive from the file: "application/pdf" or a generic one. */
+export function detectMimeType(bytes: Uint8Array): string {
   const isPdf = PDF_SIGNATURE.every((byte, index) => bytes[index] === byte);
   return isPdf ? PDF_MIME_TYPE : UNKNOWN_MIME_TYPE;
 }

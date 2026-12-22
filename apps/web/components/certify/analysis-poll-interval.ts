@@ -12,7 +12,7 @@ export const MAX_ANALYSIS_POLL_ATTEMPTS = 150;
 
 type AnalysisPollInput = Pick<
   TrustRecordDetail,
-  "state" | "aiSummary" | "analysisFailureReason"
+  "state" | "mode" | "aiSummary" | "analysisFailureReason"
 >;
 
 /**
@@ -22,11 +22,12 @@ type AnalysisPollInput = Pick<
  * not synchronous) — the review form must NOT mount against this empty
  * snapshot, and the wizard must keep polling until it resolves one way or the
  * other (spec: "AI Analysis Display, Including Failure Visibility" — never a
- * silent DRAFT stall).
+ * silent DRAFT stall). A private record (ADR-017) has no analysis to wait for.
  */
 export function isAnalysisPending(record: AnalysisPollInput | undefined): boolean {
   return (
     !!record &&
+    record.mode !== "private" &&
     record.state === "DRAFT" &&
     !record.aiSummary &&
     !record.analysisFailureReason

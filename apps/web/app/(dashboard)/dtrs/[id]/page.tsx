@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { CertifyWizard } from "../../../../components/certify/CertifyWizard";
 import { DtrDetailCard } from "../../../../components/history/DtrDetailCard";
+import { StatusPanel } from "../../../../components/ui/status-panel";
+import { certifyDictionary } from "../../../../dictionaries/es/certify";
 import { ApiError } from "../../../../lib/api/errors";
 import { serverFetch } from "../../../../lib/api/server-client";
 import type { TrustRecordDetail, TrustRecordState } from "../../../../lib/api/types";
@@ -25,6 +27,12 @@ interface DtrDetailPageProps {
  */
 const TERMINAL_STATES: readonly TrustRecordState[] = ["CERTIFIED"];
 
+/** Why this record opened instead of a new one (RF-012). Set by `UploadStep`. */
+const NOTICES: Partial<Record<string, string>> = {
+  duplicate: certifyDictionary.upload.duplicateNotice,
+  "duplicate-other-mode": certifyDictionary.upload.duplicateOtherModeNotice,
+};
+
 /**
  * State-driven detail route (spec: web-certify-wizard 3.9 + web-history 4.6).
  * RSC fetches the detail via `server-client` (Bearer attached server-side from
@@ -42,16 +50,15 @@ export default async function DtrDetailPage({ params, searchParams }: DtrDetailP
     notFound();
   }
 
+  const noticeText = notice ? NOTICES[notice] : undefined;
+
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-10">
+      {noticeText ? <StatusPanel variant="info">{noticeText}</StatusPanel> : null}
       {TERMINAL_STATES.includes(record.state) ? (
         <DtrDetailCard record={record} />
       ) : (
-        <CertifyWizard
-          id={id}
-          initialRecord={record}
-          showDuplicateNotice={notice === "duplicate"}
-        />
+        <CertifyWizard id={id} initialRecord={record} />
       )}
     </main>
   );
