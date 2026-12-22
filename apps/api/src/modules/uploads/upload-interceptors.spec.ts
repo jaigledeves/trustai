@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { PayloadTooLargeException, type CallHandler, type ExecutionContext } from "@nestjs/common";
+import { BadRequestException, PayloadTooLargeException, type CallHandler, type ExecutionContext } from "@nestjs/common";
 import { INTERCEPTORS_METADATA } from "@nestjs/common/constants";
 import { of } from "rxjs";
 import { describe, expect, it } from "vitest";
@@ -13,15 +13,19 @@ type InterceptorClass = new () => {
 
 const BOUNDARY = "trustai-test-boundary";
 
-function multipartRequest(fileBytes: Buffer): Readable & { headers: Record<string, string> } {
+function multipartRequest(
+  fileBytes: Buffer,
+  field: string,
+  closing = `\r\n--${BOUNDARY}--\r\n`,
+): Readable & { headers: Record<string, string> } {
   const body = Buffer.concat([
     Buffer.from(
       `--${BOUNDARY}\r\n` +
-        'Content-Disposition: form-data; name="file"; filename="big.pdf"\r\n' +
+        `Content-Disposition: form-data; name="${field}"; filename="big.pdf"\r\n` +
         "Content-Type: application/pdf\r\n\r\n",
     ),
     fileBytes,
-    Buffer.from(`\r\n--${BOUNDARY}--\r\n`),
+    Buffer.from(closing),
   ]);
   const req = Readable.from([body]) as Readable & { headers: Record<string, string> };
   req.headers = {
@@ -31,10 +35,15 @@ function multipartRequest(fileBytes: Buffer): Readable & { headers: Record<strin
   return req;
 }
 
-async function runUploadInterceptor(handler: object, fileBytes: Buffer): Promise<unknown> {
+async function runUploadInterceptor(
+  handler: object,
+  fileBytes: Buffer,
+  field = "file",
+  closing?: string,
+): Promise<unknown> {
   const interceptors = Reflect.getMetadata(INTERCEPTORS_METADATA, handler) as InterceptorClass[];
   const Interceptor = interceptors[0]!;
-  const req = multipartRequest(fileBytes);
+  const req = multipartRequest(fileBytes, field, closing);
   const context = {
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => ({}) }),
   } as unknown as ExecutionContext;
@@ -49,6 +58,18 @@ describe.each([
     await expect(
       runUploadInterceptor(handler, Buffer.alloc(DEFAULT_MAX_UPLOAD_BYTES + 1)),
     ).rejects.toBeInstanceOf(PayloadTooLargeException);
+  });
+
+  it("rejects a file sent in an unexpected field with 400", async () => {
+    await expect(
+      runUploadInterceptor(handler, Buffer.from("%PDF-"), "other"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("rejects a truncated body with 400", async () => {
+    await expect(
+      runUploadInterceptor(handler, Buffer.from("%PDF-"), "file", ""),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it("accepts a file at the size limit", async () => {

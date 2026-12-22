@@ -25,13 +25,11 @@ export function resolveMaxUploadBytes(): number {
  * load: changing it requires a restart. Multer aborts the stream as soon as
  * the limit is crossed, so an oversized body is never fully buffered, and
  * `@nestjs/platform-express` maps its `LIMIT_FILE_SIZE` error to a 413
- * `PayloadTooLargeException`. Busboy reports the limit as soon as the file
- * reaches `fileSize` bytes (it cannot tell whether more data follows), so
- * the multer limit is one byte above the maximum to accept a file of exactly
- * `MAX_UPLOAD_BYTES`.
+ * `PayloadTooLargeException`. A file of exactly `MAX_UPLOAD_BYTES` is
+ * accepted: multer 2.5 treats `fileSize` as the maximum allowed size.
  */
 export const uploadMulterOptions: MulterOptions = {
-  limits: { fileSize: resolveMaxUploadBytes() + 1, files: 1 },
+  limits: { fileSize: resolveMaxUploadBytes(), files: 1 },
 };
 
 /**

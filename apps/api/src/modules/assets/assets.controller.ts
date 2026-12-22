@@ -11,7 +11,6 @@ import {
   UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { JwtPayload } from "../../application/auth/login.use-case";
@@ -21,7 +20,8 @@ import {
   type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { isPdf, uploadMulterOptions } from "../uploads/upload-limits";
+import { UploadFileInterceptor } from "../uploads/upload-file.interceptor";
+import { isPdf } from "../uploads/upload-limits";
 import { decodeMultipartFilename } from "./decode-multipart-filename";
 import { AssetResponseDto } from "./dto/asset-response.dto";
 import { UploadAssetResponseDto } from "./dto/upload-asset-response.dto";
@@ -61,7 +61,7 @@ export class AssetsController {
 
   @Post()
   @Throttle({ global: { limit: resolveUploadThrottleLimit, ttl: UPLOAD_THROTTLE_TTL_MS } })
-  @UseInterceptors(FileInterceptor("file", uploadMulterOptions))
+  @UseInterceptors(UploadFileInterceptor)
   @ApiConsumes("multipart/form-data")
   @ApiOperation({
     summary: "Upload a PDF for certification",
