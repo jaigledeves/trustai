@@ -71,7 +71,7 @@ sin confiar en el DTR que entrega Ancrux.
 | C1 | Persistir `chainId`, `blockNumber` y `blockTimestamp` junto al `txHash` | hecho (PR #46) |
 | C2 | Verificación client-side completa: recomputar el DTR canónico y leer `AnchorRegistry` por RPC desde el navegador | hecho: `/verify/:id` descarga la prueba `ancrux-proof-1`, recalcula `coreHash` y `anchorHash` con `dtr-core` y lee `isAnchored`/`anchoredAt` por RPC público (`NEXT_PUBLIC_CHAIN_RPC_URL`), solo `dtr-2` |
 | C3 | Paquete de prueba descargable (`dtr.json` con versión de esquema, algoritmos de canonicalización y hash, `chainId`, contrato, `txHash`, `blockNumber`, timestamp de bloque) | hecho: formato `ancrux-proof-1` en `GET /public/verify/:id/proof`, solo `dtr-2` (ADR-016) |
-| C4 | Página de diagnóstico paso a paso: extracción → canonicalización → hash local → lectura on-chain → comparación final | hecho: cada paso (archivo, prueba, `coreHash`, `anchorHash`, red, contrato, anclaje) se muestra con sus datos y su resultado |
+| C4 | Página de diagnóstico paso a paso: extracción → canonicalización → hash local → lectura on-chain → comparación final | hecho: cada paso (archivo, prueba, `coreHash`, `anchorHash`, red, contrato, anclaje) se muestra con sus datos y su resultado; el resultado empieza con tres respuestas en lenguaje sencillo y deja los pasos técnicos en un desplegable |
 | C5 | CLI verificador sobre `dtr-core`, sin dependencia de la API | hecho: `ancrux-verify` (`packages/verify-cli`) ejecuta los mismos pasos que el navegador con la prueba `ancrux-proof-1` en disco (`--proof`) o descargada (`--id`), y lee el contrato por RPC; solo `dtr-2` |
 
 ### Fase D - Lenguaje y posicionamiento
@@ -91,7 +91,7 @@ completar la visión; no se implementarán sin esa necesidad.
 |---|---|
 | Cuentas | MFA (passkeys/WebAuthn o TOTP); contraseña mínima de 12 caracteres con chequeo contra listas de contraseñas filtradas; revocación server-side del JWT al cerrar sesión y expiración más corta que 7 días |
 | Cuentas | Adaptador de notificaciones real (hoy `StubNotificationAdapter`: el reset de contraseña no envía correo) |
-| Datos | `keyId` en el blob cifrado para permitir rotación; gestión de claves con KMS; aviso explícito pre-upload de que el texto se envía a OpenAI; instrucción anti prompt-injection en el system prompt |
+| Datos | `keyId` en el blob cifrado para permitir rotación; gestión de claves con KMS; golden set y evals del análisis de IA, con casos de inyección (ver `10-AI-Architecture.md`) |
 | Producto | Modo *Private Proof*: certificar solo el hash sin que el archivo salga del dispositivo y sin análisis IA |
 | Producto | Linaje de versiones (`parent` / `supersedes`); identidad del emisor (firma del DTR, DID o X.509) |
 | Escala | Merkle batching (mencionado en ADR-003, sin implementar); migración a Base Mainnet con política de longevidad |
