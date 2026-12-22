@@ -197,6 +197,7 @@ describe("UploadAssetUseCase", () => {
     });
     expect(encryption.encrypt).not.toHaveBeenCalled();
     expect(storage.putObject).not.toHaveBeenCalled();
+    expect(storage.deleteObject).not.toHaveBeenCalled();
     expect(repository.createWithDraftRecord).not.toHaveBeenCalled();
     // A duplicate upload must not re-trigger analysis for the existing DTR.
     expect(queue.send).not.toHaveBeenCalled();
@@ -241,6 +242,28 @@ describe("UploadAssetUseCase", () => {
       );
     },
   );
+
+  it("removes a copy that an earlier failed cleanup left behind a private record", async () => {
+    const existing = {
+      asset: { id: "private-asset", storageRef: null },
+      trustRecordId: "private-record",
+      mode: "private",
+    };
+    repository = buildRepository({ findBySha256: vi.fn().mockResolvedValue(existing) });
+    useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
+
+    const result = await useCase.execute({
+      organizationId: "org-1",
+      createdByUserId: "user-1",
+      buffer: PDF_BYTES,
+      mimeType: "application/pdf",
+      filename: null,
+    });
+
+    expect(result).toMatchObject({ trustRecordId: "private-record", duplicate: true });
+    expect(storage.deleteObject).toHaveBeenCalledWith(`org-1/${REFERENCE_SHA256}`);
+    expect(storage.putObject).not.toHaveBeenCalled();
+  });
 
   it("cross-org same-hash independence: dedup lookup is scoped per organizationId (RF-012)", async () => {
     const findBySha256 = vi.fn().mockResolvedValue(null);

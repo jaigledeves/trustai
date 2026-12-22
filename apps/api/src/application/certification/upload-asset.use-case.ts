@@ -5,6 +5,7 @@ import type { CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
   DuplicateAssetError,
+  type AssetWithDraftRecord,
   type DigitalAssetRepositoryPort,
 } from "../../ports/digital-asset-repository.port";
 import { ENCRYPTION_PORT, type EncryptionPort } from "../../ports/encryption.port";
@@ -45,23 +46,19 @@ export class UploadAssetUseCase {
     // afterward by any other code path.
     const sha256 = createHash("sha256").update(params.buffer).digest("hex");
 
+    const storageKey = `${params.organizationId}/${sha256}`;
+
     // RF-012/INV-11: dedup lookup is scoped to organizationId — the same
     // hash in a different org is never a duplicate (handled naturally by
     // the repository's org-scoped query, not by special-casing here).
     const existing = await this.repository.findBySha256(params.organizationId, sha256);
     if (existing) {
-      return {
-        assetId: existing.asset.id,
-        trustRecordId: existing.trustRecordId,
-        mode: existing.mode,
-        duplicate: true,
-      };
+      return this.toDuplicate(existing, storageKey);
     }
 
     // INV-12: encrypt before the storage adapter ever sees the bytes —
     // storageRef points only at the ciphertext blob.
     const ciphertext = await this.encryption.encrypt(params.buffer);
-    const storageKey = `${params.organizationId}/${sha256}`;
     await this.storage.putObject({
       key: storageKey,
       body: ciphertext,
@@ -116,15 +113,23 @@ export class UploadAssetUseCase {
     if (!winner) {
       throw new DuplicateAssetError();
     }
-    // A private record promises that Ancrux holds no copy (ADR-017). A full
-    // winner uses this same key, so its copy must stay.
-    if (winner.asset.storageRef === null) {
+    return this.toDuplicate(winner, storageKey);
+  }
+
+  private async toDuplicate(
+    existing: AssetWithDraftRecord,
+    storageKey: string,
+  ): Promise<UploadAssetResult> {
+    // A private record promises that Ancrux holds no copy (ADR-017). Checked
+    // on every duplicate, so a retry repairs a cleanup that failed. A full
+    // record uses this same key, so its copy must stay.
+    if (existing.asset.storageRef === null) {
       await this.storage.deleteObject(storageKey);
     }
     return {
-      assetId: winner.asset.id,
-      trustRecordId: winner.trustRecordId,
-      mode: winner.mode,
+      assetId: existing.asset.id,
+      trustRecordId: existing.trustRecordId,
+      mode: existing.mode,
       duplicate: true,
     };
   }
