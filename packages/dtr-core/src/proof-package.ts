@@ -13,12 +13,14 @@
 
 import { z } from "zod";
 import {
+  DTR_MODES,
   DTR_SCHEMA_VERSION_V2,
+  DTR_SCHEMA_VERSION_V3,
   formatIssues,
   isoUtcInstantSchema,
   sha256HexSchema,
 } from "./schema.js";
-import { verifyDtr2Proof } from "./verify.js";
+import { verifyDtr2Proof, verifyDtr3Proof } from "./verify.js";
 
 export const PROOF_PACKAGE_FORMAT_V1 = "ancrux-proof-1" as const;
 
@@ -59,6 +61,27 @@ export const ProofPackageV1Schema = z
 
 export type ProofPackageV1 = z.infer<typeof ProofPackageV1Schema>;
 
+export const PROOF_PACKAGE_FORMAT_V2 = "ancrux-proof-2" as const;
+
+/** `ancrux-proof-2` (ADR-017): the same package for dtr-3, with the anchored mode. */
+export const ProofPackageV2Schema = ProofPackageV1Schema.extend({
+  format: z.literal(PROOF_PACKAGE_FORMAT_V2),
+  dtr: ProofPackageV1Schema.shape.dtr.extend({
+    schemaVersion: z.literal(DTR_SCHEMA_VERSION_V3),
+    mode: z.enum(DTR_MODES),
+  }),
+});
+
+export type ProofPackageV2 = z.infer<typeof ProofPackageV2Schema>;
+
+/** Any supported proof package, discriminated by `format`. */
+export const ProofPackageSchema = z.discriminatedUnion("format", [
+  ProofPackageV1Schema,
+  ProofPackageV2Schema,
+]);
+
+export type ProofPackage = z.infer<typeof ProofPackageSchema>;
+
 export type ProofPackageCheckResult =
   /** The file matches and the package is self-consistent: look `anchorHash` up on-chain. */
   | { status: "verified"; coreHash: string; anchorHash: string; anchor: ProofPackageV1["anchor"] }
@@ -78,13 +101,15 @@ export async function verifyProofPackageAgainstFile(
   pkg: unknown,
   file: { sha256: string; mimeType: string; sizeBytes: number } | unknown,
 ): Promise<ProofPackageCheckResult> {
-  const parsed = ProofPackageV1Schema.safeParse(pkg);
+  const parsed = ProofPackageSchema.safeParse(pkg);
   if (!parsed.success) {
     return { status: "invalid_package", issues: formatIssues(parsed.error) };
   }
 
   const { anchorHash: declaredAnchorHash, ...proof } = parsed.data.dtr;
-  const result = await verifyDtr2Proof(proof, file);
+  const verifyProof =
+    proof.schemaVersion === DTR_SCHEMA_VERSION_V3 ? verifyDtr3Proof : verifyDtr2Proof;
+  const result = await verifyProof(proof, file);
   if (result.status === "invalid_proof") {
     return { status: "invalid_package", issues: result.issues };
   }

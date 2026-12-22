@@ -5,7 +5,12 @@
  * through as-is on purpose so parsing reports them instead of hiding them.
  */
 
-import { DTR_SCHEMA_VERSION, DTR_SCHEMA_VERSION_V2 } from "./schema.js";
+import {
+  DTR_SCHEMA_VERSION,
+  DTR_SCHEMA_VERSION_V2,
+  DTR_SCHEMA_VERSION_V3,
+  type DtrMode,
+} from "./schema.js";
 
 type Nullable<T> = T | null | undefined;
 
@@ -34,6 +39,10 @@ export interface TrustRecordFields {
     /** ISO 8601 UTC instant (e.g. `date.toISOString()`). */
     analyzedAt: Nullable<string>;
   };
+  /** dtr-3 only. */
+  mode?: Nullable<DtrMode>;
+  /** dtr-3 only: 32 random bytes in lowercase hex. */
+  enrichmentSalt?: Nullable<string>;
 }
 
 function filenamePart(filename: Nullable<string>): { filename?: string } {
@@ -87,9 +96,22 @@ export function buildTrustRecordV2Candidate(fields: TrustRecordFields) {
   };
 }
 
+/** dtr-3 candidate. A private record drops the file name and the analysis. */
+export function buildTrustRecordV3Candidate(fields: TrustRecordFields) {
+  const { core, enrichment } = buildTrustRecordV2Candidate(fields);
+  const salt = fields.enrichmentSalt;
+  return {
+    schemaVersion: DTR_SCHEMA_VERSION_V3,
+    mode: fields.mode,
+    issuedAt: fields.issuedAt,
+    core,
+    enrichment: fields.mode === "private" ? { salt } : { salt, ...enrichment },
+  };
+}
+
 /**
- * Builds the candidate for a stored `schemaVersion`. dtr-2 gets the split
- * shape; any other value keeps the dtr-1 shape with that version string,
+ * Builds the candidate for a stored `schemaVersion`. dtr-2 and dtr-3 get the
+ * split shape; any other value keeps the dtr-1 shape with that version string,
  * so an unknown version is rejected by parsing rather than silently
  * rewritten.
  */
@@ -99,6 +121,9 @@ export function buildTrustRecordCandidate(
 ): unknown {
   if (schemaVersion === DTR_SCHEMA_VERSION_V2) {
     return buildTrustRecordV2Candidate(fields);
+  }
+  if (schemaVersion === DTR_SCHEMA_VERSION_V3) {
+    return buildTrustRecordV3Candidate(fields);
   }
   return { ...buildTrustRecordV1Candidate(fields), schemaVersion };
 }

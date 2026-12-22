@@ -173,7 +173,7 @@ describe("parseAnyTrustRecord — version dispatcher", () => {
   });
 
   it("rejects unknown versions", () => {
-    const parsed = parseAnyTrustRecord({ ...makeV2(), schemaVersion: "dtr-3" });
+    const parsed = parseAnyTrustRecord({ ...makeV2(), schemaVersion: "dtr-9" });
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.issues[0]).toContain("schemaVersion");
   });

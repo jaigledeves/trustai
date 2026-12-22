@@ -14,6 +14,14 @@ export const DTR_SCHEMA_VERSION = "dtr-1" as const;
 /** Trust Core + AI enrichment split (ADR-015). */
 export const DTR_SCHEMA_VERSION_V2 = "dtr-2" as const;
 
+/** Certification mode and salted enrichment (ADR-017). */
+export const DTR_SCHEMA_VERSION_V3 = "dtr-3" as const;
+
+/** `full`: reviewed AI analysis. `private`: only the file hash, no analysis. */
+export const DTR_MODES = ["full", "private"] as const;
+
+export type DtrMode = (typeof DTR_MODES)[number];
+
 /** Document taxonomy v1 — beachhead segment (despachos/consultoras). */
 export const DOCUMENT_TAXONOMY_V1 = [
   "contrato",
@@ -138,11 +146,53 @@ export const TrustRecordV2Schema = z
 
 export type TrustRecordV2 = z.infer<typeof TrustRecordV2Schema>;
 
-/** Any supported Trust Record, discriminated by `schemaVersion`. */
-export const TrustRecordSchema = z.discriminatedUnion("schemaVersion", [
+const enrichmentSaltSchema = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/, "must be 32 random bytes in lowercase hex");
+
+const dtr3Base = {
+  schemaVersion: z.literal(DTR_SCHEMA_VERSION_V3),
+  issuedAt: isoUtcInstantSchema,
+  core: z.object({ asset: Dtr2CoreAssetSchema }).strict(),
+};
+
+/**
+ * dtr-3 (ADR-017): the dtr-2 core plus an anchored `mode` and a random salt
+ * that stops anyone from guessing the enrichment out of its hash.
+ */
+export const TrustRecordV3Schema = z.discriminatedUnion("mode", [
+  z
+    .object({
+      ...dtr3Base,
+      mode: z.literal("full"),
+      enrichment: z
+        .object({
+          salt: enrichmentSaltSchema,
+          asset: z.object({ filename: assetFilenameSchema.optional() }).strict(),
+          analysis: analysisSchema,
+          provenance: provenanceSchema,
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      ...dtr3Base,
+      mode: z.literal("private"),
+      enrichment: z.object({ salt: enrichmentSaltSchema }).strict(),
+    })
+    .strict(),
+]);
+
+export type TrustRecordV3 = z.infer<typeof TrustRecordV3Schema>;
+
+const TrustRecordV1OrV2Schema = z.discriminatedUnion("schemaVersion", [
   TrustRecordV1Schema,
   TrustRecordV2Schema,
 ]);
+
+/** Any supported Trust Record. Prefer `parseAnyTrustRecord` for clear issues. */
+export const TrustRecordSchema = z.union([TrustRecordV1OrV2Schema, TrustRecordV3Schema]);
 
 export type TrustRecord = z.infer<typeof TrustRecordSchema>;
 
@@ -150,6 +200,7 @@ export type TrustRecord = z.infer<typeof TrustRecordSchema>;
 export const SUPPORTED_DTR_SCHEMA_VERSIONS = [
   DTR_SCHEMA_VERSION,
   DTR_SCHEMA_VERSION_V2,
+  DTR_SCHEMA_VERSION_V3,
 ] as const;
 
 /**
@@ -161,7 +212,12 @@ export function parseAnyTrustRecord(
 ):
   | { ok: true; record: TrustRecord }
   | { ok: false; issues: string[] } {
-  return toParseResult(TrustRecordSchema.safeParse(value));
+  // zod cannot nest the dtr-3 `mode` union in a `schemaVersion` union, and a
+  // plain union would report the issues of every version at once.
+  const version = (value as { schemaVersion?: unknown } | null | undefined)?.schemaVersion;
+  return version === DTR_SCHEMA_VERSION_V3
+    ? toParseResult<TrustRecord>(TrustRecordV3Schema.safeParse(value))
+    : toParseResult<TrustRecord>(TrustRecordV1OrV2Schema.safeParse(value));
 }
 
 /** Minimal dtr-2 proof: enough to recompute anchorHash without the AI text. */
@@ -175,6 +231,19 @@ export const Dtr2ProofSchema = z
   .strict();
 
 export type Dtr2Proof = z.infer<typeof Dtr2ProofSchema>;
+
+/** Minimal dtr-3 proof: the dtr-2 one plus the anchored mode. */
+export const Dtr3ProofSchema = z
+  .object({
+    schemaVersion: z.literal(DTR_SCHEMA_VERSION_V3),
+    mode: z.enum(DTR_MODES),
+    issuedAt: isoUtcInstantSchema,
+    coreHash: sha256HexSchema,
+    enrichmentHash: sha256HexSchema,
+  })
+  .strict();
+
+export type Dtr3Proof = z.infer<typeof Dtr3ProofSchema>;
 
 function toParseResult<T>(
   result: z.SafeParseReturnType<unknown, T>,

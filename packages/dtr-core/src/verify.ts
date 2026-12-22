@@ -7,11 +7,18 @@
  * a browser, the API or a CLI hitting any public RPC node (RNF-032).
  */
 
-import { computeAnchoredHash, computeDtr2AnchorHash, computeDtr2CoreHash } from "./dtr2-hash.js";
+import type { z } from "zod";
 import {
-  DTR_SCHEMA_VERSION_V2,
+  computeAnchoredHash,
+  computeDtr2AnchorHash,
+  computeDtr2CoreHash,
+  computeDtr3AnchorHash,
+} from "./dtr2-hash.js";
+import {
+  DTR_SCHEMA_VERSION,
   Dtr2CoreAssetSchema,
   Dtr2ProofSchema,
+  Dtr3ProofSchema,
   formatIssues,
   parseAnyTrustRecord,
   type TrustRecord,
@@ -24,7 +31,7 @@ export type VerificationResult =
       record: TrustRecord;
       /**
        * The hash to look up on-chain: the dtr-1 canonical hash, or the
-       * dtr-2 anchorHash (ADR-015).
+       * dtr-2 / dtr-3 anchorHash (ADR-015, ADR-017).
        */
       canonicalHash: string;
     }
@@ -40,7 +47,7 @@ export type VerificationResult =
 
 /**
  * Verifies an asset against a Trust Record of any supported version
- * (dtr-1 reads `asset.sha256`, dtr-2 reads `core.asset.sha256`).
+ * (dtr-1 reads `asset.sha256`, later versions read `core.asset.sha256`).
  *
  * @param record        Untrusted DTR (parsed JSON).
  * @param assetSha256   Lowercase hex SHA-256 of the document being checked.
@@ -55,9 +62,9 @@ export async function verifyAssetAgainstRecord(
   }
 
   const expectedSha256 =
-    parsed.record.schemaVersion === DTR_SCHEMA_VERSION_V2
-      ? parsed.record.core.asset.sha256
-      : parsed.record.asset.sha256;
+    parsed.record.schemaVersion === DTR_SCHEMA_VERSION
+      ? parsed.record.asset.sha256
+      : parsed.record.core.asset.sha256;
   const normalized = assetSha256.toLowerCase();
   if (expectedSha256 !== normalized) {
     return {
@@ -96,7 +103,24 @@ export async function verifyDtr2Proof(
   proof: unknown,
   file: { sha256: string; mimeType: string; sizeBytes: number } | unknown,
 ): Promise<Dtr2ProofResult> {
-  const parsedProof = Dtr2ProofSchema.safeParse(proof);
+  return checkProof(Dtr2ProofSchema, computeDtr2AnchorHash, proof, file);
+}
+
+/** The same check for a dtr-3 proof, whose anchorHash also covers `mode` (ADR-017). */
+export async function verifyDtr3Proof(
+  proof: unknown,
+  file: { sha256: string; mimeType: string; sizeBytes: number } | unknown,
+): Promise<Dtr2ProofResult> {
+  return checkProof(Dtr3ProofSchema, computeDtr3AnchorHash, proof, file);
+}
+
+async function checkProof<P extends { coreHash: string }>(
+  schema: z.ZodType<P>,
+  computeAnchorHash: (proof: P) => Promise<string>,
+  proof: unknown,
+  file: unknown,
+): Promise<Dtr2ProofResult> {
+  const parsedProof = schema.safeParse(proof);
   const parsedFile = Dtr2CoreAssetSchema.safeParse(normalizeFileFacts(file));
   if (!parsedProof.success || !parsedFile.success) {
     const issues = [
@@ -115,7 +139,7 @@ export async function verifyDtr2Proof(
     };
   }
 
-  return { status: "core_verified", coreHash, anchorHash: await computeDtr2AnchorHash(parsedProof.data) };
+  return { status: "core_verified", coreHash, anchorHash: await computeAnchorHash(parsedProof.data) };
 }
 
 /** Lowercases a string sha256 so uppercase hex from a caller still matches. */
