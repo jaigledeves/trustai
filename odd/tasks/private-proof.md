@@ -18,7 +18,7 @@
 
 ## Tasks
 
-- [ ] T1 (S3, S4): `dtr-3` and `ancrux-proof-2` in `dtr-core`, ADR-017. Inline.
+- [x] T1 (S3, S4): `dtr-3` and `ancrux-proof-2` in `dtr-core`, ADR-017. Inline. RED 18 failed, GREEN 143 passed. Commit `1910221`. S3 is complete once T2 emits the format.
 - [ ] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract.
 - [ ] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline.
 - [ ] T4 (S4, S7, S8): CLI output and documentation. Inline.
