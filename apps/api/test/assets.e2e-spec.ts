@@ -385,5 +385,69 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
         ["FULL", "DRAFT"],
       ]);
     }, 30_000);
+
+    it("S-ASSET-RECERTIFY-SAFE: a failed or simultaneous request never breaks the record that stays active", async () => {
+      const storage = app.get<StoragePort>(STORAGE_PORT, { strict: false });
+      const isDone = (status: number) => status < 300 || status === 409;
+
+      await Promise.all(
+        Array.from({ length: 10 }, async (_unused, i) => {
+          const user = await createAuthenticatedUser(`asset-recertify-safe-${i}`);
+          const bytes = Buffer.from(`%PDF-1.4 safe ${Date.now()}-${Math.random()}`);
+          const sha256 = createHash("sha256").update(bytes).digest("hex");
+          const post = (path: string, body?: object) =>
+            request(app.getHttpServer()).post(path).set("Authorization", `Bearer ${user.accessToken}`).send(body);
+          const register = (sizeBytes: number) =>
+            post("/assets/private", { sha256, mimeType: "application/pdf", sizeBytes });
+
+          const { trustRecordId } = (await register(bytes.length)).body as { trustRecordId: string };
+          const answers = await Promise.all([
+            post(`/trust-records/${trustRecordId}/confirm`),
+            post(`/trust-records/${trustRecordId}/confirm`),
+            post(`/trust-records/${trustRecordId}/discard`),
+            register(999),
+          ]);
+          expect(answers.every((res) => isDone(res.status))).toBe(true);
+
+          const records = await prisma.trustRecord.findMany({
+            where: { asset: { organizationId: user.organizationId } },
+          });
+          expect(records.filter((r) => r.state !== "DISCARDED").length).toBeLessThanOrEqual(1);
+          const confirmed = answers.slice(0, 2).filter((res) => res.status < 300);
+          expect(confirmed.length).toBeLessThanOrEqual(1);
+          if (confirmed[0]) {
+            const kept = records.find((r) => r.id === trustRecordId);
+            expect(kept).toMatchObject({ state: "READY", canonicalHash: confirmed[0].body.canonicalHash });
+            const asset = await prisma.digitalAsset.findUniqueOrThrow({ where: { id: kept!.assetId } });
+            expect(asset.sizeBytes).toBe(bytes.length);
+          }
+        }),
+      );
+
+      // A storage failure while replacing a full record leaves no private record behind.
+      const user = await createAuthenticatedUser("asset-recertify-failure");
+      const bytes = Buffer.from(`%PDF-1.4 failure ${Date.now()}-${Math.random()}`);
+      const auth = `Bearer ${user.accessToken}`;
+      const full = await request(app.getHttpServer())
+        .post("/assets")
+        .set("Authorization", auth)
+        .attach("file", bytes, { filename: "f.pdf", contentType: "application/pdf" });
+      await request(app.getHttpServer()).post(`/trust-records/${full.body.trustRecordId}/discard`).set("Authorization", auth);
+      const body = {
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        mimeType: "application/pdf",
+        sizeBytes: bytes.length,
+      };
+      const remove = vi.spyOn(storage, "deleteObject").mockRejectedValueOnce(new Error("storage down"));
+      const failed = await request(app.getHttpServer()).post("/assets/private").set("Authorization", auth).send(body);
+      expect(failed.status).toBe(500);
+      expect(
+        await prisma.trustRecord.count({ where: { mode: "PRIVATE", asset: { organizationId: user.organizationId } } }),
+      ).toBe(0);
+      const retried = await request(app.getHttpServer()).post("/assets/private").set("Authorization", auth).send(body);
+      expect(retried.body).toMatchObject({ mode: "private", duplicate: false });
+      await expect(storage.getObject(`${user.organizationId}/${body.sha256}`)).rejects.toThrow();
+      remove.mockRestore();
+    }, 30_000);
   },
 );

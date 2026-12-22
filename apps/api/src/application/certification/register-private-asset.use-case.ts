@@ -47,44 +47,23 @@ export class RegisterPrivateAssetUseCase {
     // RF-012/INV-11: same org-scoped deduplication as an upload.
     const existing = await this.repository.findBySha256(params.organizationId, params.sha256);
     if (existing && existing.state !== TrustRecordState.DISCARDED) {
-      return this.toDuplicate(existing, params);
+      return toResult(existing, true);
     }
 
-    let created: AssetWithDraftRecord;
     try {
-      created = await this.repository.createWithDraftRecord({
-        ...params,
-        filename: null,
-        storageRef: null,
-        mode: "private",
-      });
+      const created = await this.repository.createWithDraftRecord(
+        { ...params, filename: null, storageRef: null, mode: "private" },
+        // A discarded full record, or an upload that failed halfway, may have
+        // left a copy. If it cannot be removed, no private record is created.
+        () => this.storage.deleteObject(assetStorageKey(params.organizationId, params.sha256)),
+      );
+      return toResult(created, false);
     } catch (err) {
       const winner =
         err instanceof DuplicateAssetError &&
         (await this.repository.findBySha256(params.organizationId, params.sha256));
       if (!winner) throw err;
-      return this.toDuplicate(winner, params);
+      return toResult(winner, true);
     }
-
-    // The discarded record may have been a full one, with a stored copy.
-    if (existing) {
-      await this.removeCopy(params);
-    }
-    return toResult(created, false);
-  }
-
-  private async toDuplicate(
-    existing: AssetWithDraftRecord,
-    params: RegisterPrivateAssetParams,
-  ): Promise<RegisterPrivateAssetResult> {
-    // Repairs a cleanup that failed in an earlier request.
-    if (existing.asset.storageRef === null) {
-      await this.removeCopy(params);
-    }
-    return toResult(existing, true);
-  }
-
-  private removeCopy({ organizationId, sha256 }: RegisterPrivateAssetParams): Promise<void> {
-    return this.storage.deleteObject(assetStorageKey(organizationId, sha256));
   }
 }

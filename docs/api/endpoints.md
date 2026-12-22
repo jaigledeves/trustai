@@ -53,7 +53,7 @@ Documentación interactiva: Swagger/OpenAPI vía `@nestjs/swagger` en `main.ts`.
 | GET | `/trust-records/:id` | JWT | Detalle completo: estado, `mode` (`full` o `private`), `canonicalHash`, campos IA, anchor (txHash/blockTimestamp/status) si existe, y `analysisFailureReason` si el job `analyze-document` falló. |
 | PATCH | `/trust-records/:id/review` | JWT | Edita campos IA (`summary`/`classification`/`language`) mientras el registro está en `DRAFT`. 409 fuera de `DRAFT` (INV-21) o si el registro es privado. Patch parcial. |
 | POST | `/trust-records/:id/confirm` | JWT | Ensambla el DTR con `dtr-core` según su `schemaVersion` (`dtr-3` para registros nuevos) y calcula el valor anclado (RFC 8785 + SHA-256): `anchorHash` en `dtr-2` y `dtr-3`, hash del registro completo en `dtr-1` (ADR-015). Lo fija en `canonicalHash` una única vez (INV-22/24). `DRAFT -> READY`. 409 si no está en `DRAFT`, ya confirmado, o falta análisis/procedencia (RF-025/INV-26). |
-| POST | `/trust-records/:id/discard` | JWT | `DRAFT -> DISCARDED`. 409 desde cualquier otro estado. |
+| POST | `/trust-records/:id/discard` | JWT | `DRAFT -> DISCARDED`. 409 desde cualquier otro estado, también si el registro cambió mientras se procesaba la petición; lo mismo aplica a `review` y `confirm`. |
 | POST | `/trust-records/:id/anchor` | JWT | `READY -> ANCHORING`. Encola el job `anchor-dtr` y responde de inmediato (no bloqueante, RF-032/RNF-022): la tx on-chain se envía en background. 409 si no está `READY` o falta `canonicalHash`. |
 
 ## `public-verification` (montado solo si `PUBLIC_VERIFICATION_ENABLED=true`)

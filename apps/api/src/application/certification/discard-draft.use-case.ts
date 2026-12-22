@@ -4,6 +4,7 @@ import {
   TRUST_RECORD_REPOSITORY_PORT,
   type TrustRecordRepositoryPort,
 } from "../../ports/trust-record-repository.port";
+import { rethrowRecordChanged } from "./record-changed";
 
 export interface DiscardDraftParams {
   organizationId: string;
@@ -45,6 +46,6 @@ export class DiscardDraftUseCase {
       throw err;
     }
 
-    await this.trustRecordRepository.discard(params.trustRecordId);
+    await this.trustRecordRepository.discard(params.trustRecordId).catch(rethrowRecordChanged);
   }
 }

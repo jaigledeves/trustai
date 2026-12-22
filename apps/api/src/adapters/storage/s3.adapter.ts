@@ -27,6 +27,13 @@ async function streamToBuffer(stream: unknown): Promise<Buffer> {
 }
 
 /**
+ * Writes run inside the transaction that creates the record: they must give up
+ * before it does (`CREATE_TRANSACTION` in the asset repository), or a late
+ * write could land after another request already took over the same key.
+ */
+const WRITE_TIMEOUT_MS = 20_000;
+
+/**
  * S3-compatible storage adapter (AWS SDK v3). Points at MinIO locally
  * (`infrastructure/docker-compose.yml`) and an EU S3-compatible bucket in
  * staging/prod (design.md "File storage" decision) — one production-shaped
@@ -59,11 +66,14 @@ export class S3StorageAdapter implements StoragePort {
         Body: params.body,
         ContentType: params.contentType,
       }),
+      { abortSignal: AbortSignal.timeout(WRITE_TIMEOUT_MS) },
     );
   }
 
   async deleteObject(key: string): Promise<void> {
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }), {
+      abortSignal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+    });
   }
 
   async getObject(key: string): Promise<Buffer> {

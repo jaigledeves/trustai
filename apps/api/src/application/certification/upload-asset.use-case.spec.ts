@@ -206,7 +206,7 @@ describe("UploadAssetUseCase", () => {
   });
 
   it.each(["private", "full"] as const)(
-    "returns the %s record that won a concurrent request, keeping a stored copy only for a full one",
+    "returns the %s record that won a concurrent request, without storing anything",
     async (mode) => {
       const winner = {
         asset: new DigitalAsset(
@@ -239,32 +239,24 @@ describe("UploadAssetUseCase", () => {
           filename: "contract.pdf",
         }),
       ).resolves.toEqual({ assetId: "winner-asset", trustRecordId: "winner", mode, duplicate: true });
-      expect((storage.deleteObject as ReturnType<typeof vi.fn>).mock.calls).toEqual(
-        mode === "private" ? [[`org-1/${REFERENCE_SHA256}`]] : [],
-      );
+      expect(storage.putObject).not.toHaveBeenCalled();
     },
   );
 
-  it("removes a copy that an earlier failed cleanup left behind a private record", async () => {
-    const existing = {
-      asset: { id: "private-asset", storageRef: null },
-      trustRecordId: "private-record",
-      mode: "private",
-    };
-    repository = buildRepository({ findBySha256: vi.fn().mockResolvedValue(existing) });
+  it("enqueues no analysis when the copy cannot be stored, so the transaction rolls back", async () => {
+    storage = buildStorage({ putObject: vi.fn().mockRejectedValue(new Error("storage down")) });
     useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
 
-    const result = await useCase.execute({
-      organizationId: "org-1",
-      createdByUserId: "user-1",
-      buffer: PDF_BYTES,
-      mimeType: "application/pdf",
-      filename: null,
-    });
-
-    expect(result).toMatchObject({ trustRecordId: "private-record", duplicate: true });
-    expect(storage.deleteObject).toHaveBeenCalledWith(`org-1/${REFERENCE_SHA256}`);
-    expect(storage.putObject).not.toHaveBeenCalled();
+    await expect(
+      useCase.execute({
+        organizationId: "org-1",
+        createdByUserId: "user-1",
+        buffer: PDF_BYTES,
+        mimeType: "application/pdf",
+        filename: "contract.pdf",
+      }),
+    ).rejects.toThrow("storage down");
+    expect(queue.send).not.toHaveBeenCalled();
   });
 
   it("starts a new record when the previous one was discarded", async () => {

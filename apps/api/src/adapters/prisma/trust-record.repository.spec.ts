@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { TrustRecordState } from "../../domain/trust-record.entity";
 import { PrismaTrustRecordRepository } from "./trust-record.repository";
+import { RecordChangedError } from "../../ports/trust-record-repository.port";
 import type { PrismaService } from "./prisma.service";
 
 function buildFakePrisma(overrides: {
@@ -333,5 +334,50 @@ describe("PrismaTrustRecordRepository.findByIdForOrganizationWithAsset (ADR-007:
     expect(result?.asset.id).toBe("asset-1");
     expect(result?.asset.filename).toBe("report.pdf");
     expect(result?.asset.sizeBytes).toBe(2048);
+  });
+});
+
+describe("PrismaTrustRecordRepository draft writes", () => {
+  const readAt = new Date("2026-01-01T00:00:00.000Z");
+  const writes: [string, (repository: PrismaTrustRecordRepository) => Promise<void>, object][] = [
+    [
+      "confirmToReady",
+      (r) => r.confirmToReady("tr-1", { canonicalHash: "h", issuedAt: readAt.toISOString(), readAt }),
+      { id: "tr-1", state: "DRAFT", updatedAt: readAt },
+    ],
+    ["discard", (r) => r.discard("tr-1"), { id: "tr-1", state: "DRAFT" }],
+    [
+      "updateReviewFields",
+      (r) => r.updateReviewFields("tr-1", { reviewedByUserId: "user-1" }),
+      { id: "tr-1", state: "DRAFT" },
+    ],
+    ["updateAiAnalysis", (r) => r.updateAiAnalysis("tr-1", {} as never), { id: "tr-1", state: "DRAFT" }],
+  ];
+
+  it.each(writes)("%s only applies to the draft it was decided on", async (_name, write, where) => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const repository = new PrismaTrustRecordRepository({ trustRecord: { updateMany } } as unknown as PrismaService);
+
+    await write(repository);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+
+    updateMany.mockResolvedValue({ count: 0 });
+    await expect(write(repository)).rejects.toBeInstanceOf(RecordChangedError);
+  });
+
+  it("does not show the file name of a later upload on a private record", async () => {
+    const row = {
+      ...buildFakePrismaTrustRecordRow({ mode: "PRIVATE" }),
+      asset: buildFakePrismaAssetRow({ filename: "later.pdf" }),
+    };
+    const repository = new PrismaTrustRecordRepository(
+      buildFakePrisma({
+        findFirst: vi.fn().mockResolvedValue(row),
+        findMany: vi.fn().mockResolvedValue([row]),
+      }),
+    );
+
+    expect((await repository.findByIdForOrganizationWithAsset("org-1", "tr-1"))?.asset.filename).toBeNull();
+    expect((await repository.findAllForOrganization("org-1", 1, 20)).items[0]?.filename).toBeNull();
   });
 });

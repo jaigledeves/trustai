@@ -18,6 +18,9 @@ import { PrismaService } from "./prisma.service";
  */
 export const EMITTED_DTR_SCHEMA_VERSION = DTR_SCHEMA_VERSION_V3;
 
+/** The callback stores or removes the file copy, so it may outlast Prisma's defaults (2 s and 5 s). */
+const CREATE_TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
+
 @Injectable()
 export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -69,9 +72,8 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
     ) => Promise<void>,
   ): Promise<AssetWithDraftRecord> {
     const [assetRecord, trustRecord] = await this.prisma.$transaction(async (tx) => {
-      // Uploaded bytes are already hashed, encrypted, and durably stored by
-      // the time this runs, and a private asset has none (ADR-017), so the
-      // asset is created directly as READY.
+      // The callback below stores the copy before this commits, and a private
+      // asset has none (ADR-017), so the asset is created directly as READY.
       const fileData = {
         mimeType: params.mimeType,
         sizeBytes: params.sizeBytes,
@@ -125,7 +127,7 @@ export class PrismaDigitalAssetRepository implements DigitalAssetRepositoryPort 
       }
 
       return [asset, draftTrustRecord] as const;
-    });
+    }, CREATE_TRANSACTION);
 
     return {
       asset: this.toDomain(assetRecord),

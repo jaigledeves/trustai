@@ -43,7 +43,7 @@ function buildRepository(
         existingMode && { asset: buildAsset(), trustRecordId: "existing", mode: existingMode, state },
       ),
     createWithDraftRecord: vi
-      .fn()
+      .fn<DigitalAssetRepositoryPort["createWithDraftRecord"]>()
       .mockResolvedValue({ asset: buildAsset(), trustRecordId: "new", mode: "private", state: TrustRecordState.DRAFT }),
   } satisfies DigitalAssetRepositoryPort;
 }
@@ -63,10 +63,10 @@ describe("RegisterPrivateAssetUseCase", () => {
       mode: "private",
       duplicate: false,
     });
-    // A single argument: no callback means nothing is enqueued.
-    expect(repository.createWithDraftRecord.mock.calls).toEqual([
-      [{ ...PARAMS, filename: null, storageRef: null, mode: "private" }],
-    ]);
+    expect(repository.createWithDraftRecord).toHaveBeenCalledWith(
+      { ...PARAMS, filename: null, storageRef: null, mode: "private" },
+      expect.any(Function),
+    );
   });
 
   it.each(["full", "private"] as const)("returns the existing %s record of the organization", async (mode) => {
@@ -101,40 +101,38 @@ describe("RegisterPrivateAssetUseCase", () => {
     await expect(new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS)).rejects.toThrow("database down");
   });
 
-  it("starts a new record when the previous one was discarded, and removes its stored copy", async () => {
+  const created = {
+    asset: buildAsset(),
+    trustRecordId: "new",
+    mode: "private",
+    state: TrustRecordState.DRAFT,
+  } as const;
+  /** Runs the callback as the real repository does, inside its transaction. */
+  const createOverDiscarded = () => {
     const repository = buildRepository("full", TrustRecordState.DISCARDED);
+    repository.createWithDraftRecord.mockImplementation(async (_params, onCreated) => {
+      await onCreated?.({ $queryRawUnsafe: vi.fn() }, { assetId: "asset-1", trustRecordId: "new" });
+      return created;
+    });
+    return new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS);
+  };
 
-    await expect(new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS)).resolves.toMatchObject({
+  it("starts a new record over a discarded one and removes its copy inside the transaction", async () => {
+    await expect(createOverDiscarded()).resolves.toMatchObject({
       trustRecordId: "new",
       mode: "private",
       duplicate: false,
     });
     expect(storage.deleteObject.mock.calls).toEqual([[`org-1/${SHA256}`]]);
-    // Only once the database no longer points to the copy.
-    expect(storage.deleteObject.mock.invocationCallOrder[0]).toBeGreaterThan(
-      repository.createWithDraftRecord.mock.invocationCallOrder[0]!,
-    );
   });
 
-  it("does not touch the storage for a file seen for the first time", async () => {
-    await new RegisterPrivateAssetUseCase(buildRepository(), storage).execute(PARAMS);
-    expect(storage.deleteObject).not.toHaveBeenCalled();
+  it("creates no record when the copy cannot be removed", async () => {
+    storage.deleteObject.mockRejectedValue(new Error("storage down"));
+    await expect(createOverDiscarded()).rejects.toThrow("storage down");
   });
 
-  it("lets a retry remove a copy that a failed cleanup left behind", async () => {
-    await new RegisterPrivateAssetUseCase(buildRepository("private"), storage).execute(PARAMS);
-    expect(storage.deleteObject).toHaveBeenCalledWith(`org-1/${SHA256}`);
-  });
-
-  it("keeps the copy of an active full record", async () => {
-    const repository = buildRepository("full");
-    repository.findBySha256.mockResolvedValue({
-      asset: { id: "asset-1", storageRef: `org-1/${SHA256}` },
-      trustRecordId: "existing",
-      mode: "full",
-      state: TrustRecordState.DRAFT,
-    });
-    await new RegisterPrivateAssetUseCase(repository, storage).execute(PARAMS);
+  it("does not touch the copy of an active record", async () => {
+    await new RegisterPrivateAssetUseCase(buildRepository("full"), storage).execute(PARAMS);
     expect(storage.deleteObject).not.toHaveBeenCalled();
   });
 });

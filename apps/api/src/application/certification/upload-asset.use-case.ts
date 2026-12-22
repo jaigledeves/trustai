@@ -55,17 +55,12 @@ export class UploadAssetUseCase {
     const existing = await this.repository.findBySha256(params.organizationId, sha256);
     // A discarded record does not block certifying the file again.
     if (existing && existing.state !== TrustRecordState.DISCARDED) {
-      return this.toDuplicate(existing, storageKey);
+      return this.toDuplicate(existing);
     }
 
     // INV-12: encrypt before the storage adapter ever sees the bytes —
     // storageRef points only at the ciphertext blob.
     const ciphertext = await this.encryption.encrypt(params.buffer);
-    await this.storage.putObject({
-      key: storageKey,
-      body: ciphertext,
-      contentType: "application/octet-stream",
-    });
 
     const created = await this.repository
       .createWithDraftRecord(
@@ -79,12 +74,19 @@ export class UploadAssetUseCase {
           organizationId: params.organizationId,
           createdByUserId: params.createdByUserId,
         },
-        // Runs inside the repository's own DB transaction — the enqueue
+        // Runs inside the repository's own DB transaction, so a failed or
+        // simultaneous request cannot leave a record without its copy, or a
+        // private record with one (ADR-017) — and the enqueue
         // commits/rolls back together with the DigitalAsset+TrustRecord write
         // (design.md "Transactional enqueue" decision; README.md Phase 0
         // spike). If this throws, the whole transaction rolls back and the
         // upload fails — no orphaned DRAFT record with no analysis coming.
         async (tx, ids) => {
+          await this.storage.putObject({
+            key: storageKey,
+            body: ciphertext,
+            contentType: "application/octet-stream",
+          });
           await this.queue.send(
             ANALYZE_DOCUMENT_QUEUE,
             {
@@ -115,19 +117,10 @@ export class UploadAssetUseCase {
     if (!winner) {
       throw new DuplicateAssetError();
     }
-    return this.toDuplicate(winner, storageKey);
+    return this.toDuplicate(winner);
   }
 
-  private async toDuplicate(
-    existing: AssetWithDraftRecord,
-    storageKey: string,
-  ): Promise<UploadAssetResult> {
-    // A private record promises that Ancrux holds no copy (ADR-017). Checked
-    // on every duplicate, so a retry repairs a cleanup that failed. A full
-    // record uses this same key, so its copy must stay.
-    if (existing.asset.storageRef === null) {
-      await this.storage.deleteObject(storageKey);
-    }
+  private toDuplicate(existing: AssetWithDraftRecord): UploadAssetResult {
     return {
       assetId: existing.asset.id,
       trustRecordId: existing.trustRecordId,

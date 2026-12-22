@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
 import { TrustRecord, TrustRecordState } from "../../domain/trust-record.entity";
 import type { DigitalAssetRepositoryPort } from "../../ports/digital-asset-repository.port";
-import type { TrustRecordRepositoryPort } from "../../ports/trust-record-repository.port";
+import {
+  RecordChangedError,
+  type TrustRecordRepositoryPort,
+} from "../../ports/trust-record-repository.port";
 import { ConfirmReviewUseCase } from "./confirm-review.use-case";
 
 function buildTrustRecord(overrides: Partial<TrustRecord> = {}): TrustRecord {
@@ -199,6 +202,7 @@ describe("ConfirmReviewUseCase", () => {
       expect(trustRecordRepository.confirmToReady).toHaveBeenCalledWith("trust-record-1", {
         canonicalHash: reference.anchorHash,
         issuedAt: result.issuedAt,
+        readAt: expect.any(Date),
       });
     });
 
@@ -304,6 +308,7 @@ describe("ConfirmReviewUseCase", () => {
       expect(trustRecordRepository.confirmToReady).toHaveBeenCalledWith("trust-record-1", {
         canonicalHash: result.canonicalHash,
         issuedAt: result.issuedAt,
+        readAt: expect.any(Date),
       });
     });
 
@@ -359,6 +364,20 @@ describe("ConfirmReviewUseCase", () => {
         useCase.confirm({ organizationId: "org-b", trustRecordId: "trust-record-1" }),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
+  });
+
+  it("rejects a confirmation when the record changed after it was read", async () => {
+    trustRecordRepository = buildTrustRecordRepository({
+      confirmToReady: vi.fn().mockRejectedValue(new RecordChangedError()),
+      updateReviewFields: vi.fn().mockRejectedValue(new RecordChangedError()),
+    });
+    useCase = new ConfirmReviewUseCase(trustRecordRepository, digitalAssetRepository);
+    const ids = { organizationId: "org-1", trustRecordId: "trust-record-1" };
+
+    await expect(useCase.confirm(ids)).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      useCase.reviewEdit({ ...ids, reviewedByUserId: "user-1", summary: "Edited." }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   describe("dtr-3 records", () => {

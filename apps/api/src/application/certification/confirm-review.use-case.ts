@@ -20,6 +20,7 @@ import {
   TRUST_RECORD_REPOSITORY_PORT,
   type TrustRecordRepositoryPort,
 } from "../../ports/trust-record-repository.port";
+import { rethrowRecordChanged } from "./record-changed";
 
 export interface ReviewEditParams {
   organizationId: string;
@@ -89,12 +90,14 @@ export class ConfirmReviewUseCase {
       throw err;
     }
 
-    await this.trustRecordRepository.updateReviewFields(params.trustRecordId, {
-      reviewedByUserId: params.reviewedByUserId,
-      ...(params.summary !== undefined ? { aiSummary: params.summary } : {}),
-      ...(params.classification !== undefined ? { aiClassification: params.classification } : {}),
-      ...(params.language !== undefined ? { aiLanguage: params.language } : {}),
-    });
+    await this.trustRecordRepository
+      .updateReviewFields(params.trustRecordId, {
+        reviewedByUserId: params.reviewedByUserId,
+        ...(params.summary !== undefined ? { aiSummary: params.summary } : {}),
+        ...(params.classification !== undefined ? { aiClassification: params.classification } : {}),
+        ...(params.language !== undefined ? { aiLanguage: params.language } : {}),
+      })
+      .catch(rethrowRecordChanged);
   }
 
   async confirm(params: ConfirmParams): Promise<ConfirmResult> {
@@ -191,11 +194,14 @@ export class ConfirmReviewUseCase {
     // ADR-015: the stored canonicalHash is the value anchored on-chain.
     const canonicalHash = await computeAnchoredHash(parsed.record);
 
-    await this.trustRecordRepository.confirmToReady(params.trustRecordId, {
-      canonicalHash,
-      issuedAt: parsed.record.issuedAt,
-      ...(enrichmentSalt !== undefined ? { enrichmentSalt } : {}),
-    });
+    await this.trustRecordRepository
+      .confirmToReady(params.trustRecordId, {
+        canonicalHash,
+        issuedAt: parsed.record.issuedAt,
+        ...(enrichmentSalt !== undefined ? { enrichmentSalt } : {}),
+        readAt: trustRecord.updatedAt,
+      })
+      .catch(rethrowRecordChanged);
 
     return { trustRecordId: params.trustRecordId, canonicalHash, issuedAt: parsed.record.issuedAt };
   }
