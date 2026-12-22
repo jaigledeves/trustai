@@ -101,9 +101,18 @@ export class UploadAssetUseCase {
           }
         },
       )
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
         // A concurrent request for the same file created the record first.
         if (err instanceof DuplicateAssetError) return null;
+        // The connection may fail after the commit, so check before removing.
+        const current = await this.repository
+          .findBySha256(params.organizationId, sha256)
+          .catch(() => undefined);
+        if (current === undefined) {
+          this.logger.error(`The copy ${storageKey} may be unused: its record could not be checked`);
+        } else if (current?.asset.storageRef !== storageKey) {
+          await this.removeUnusedCopy(storageKey);
+        }
         throw err;
       });
 
@@ -116,15 +125,19 @@ export class UploadAssetUseCase {
       };
     }
 
-    // Nothing refers to this copy, so failing to remove it must not fail the request.
-    await this.storage.deleteObject(storageKey).catch((err: unknown) => {
-      this.logger.error(`Could not remove the unused copy ${storageKey}: ${String(err)}`);
-    });
+    await this.removeUnusedCopy(storageKey);
     const winner = await this.repository.findBySha256(params.organizationId, sha256);
     if (!winner) {
       throw new DuplicateAssetError();
     }
     return this.toDuplicate(winner);
+  }
+
+  /** Nothing refers to the copy, so failing to remove it must not hide the real outcome. */
+  private async removeUnusedCopy(storageKey: string): Promise<void> {
+    await this.storage.deleteObject(storageKey).catch((err: unknown) => {
+      this.logger.error(`Could not remove the unused copy ${storageKey}: ${String(err)}`);
+    });
   }
 
   private toDuplicate(existing: AssetWithDraftRecord): UploadAssetResult {

@@ -269,6 +269,29 @@ describe("UploadAssetUseCase", () => {
     await expect(useCase.execute(UPLOAD)).resolves.toMatchObject({ trustRecordId: "winner", duplicate: true });
   });
 
+  it.each([
+    ["removes its copy when the record could not be created", false],
+    ["keeps its copy when the record was created although the database reported an error", true],
+  ])("%s", async (_name, committed) => {
+    let key = "";
+    storage = buildStorage({
+      putObject: vi.fn().mockImplementation(async (params: { key: string }) => {
+        key = params.key;
+      }),
+    });
+    repository = buildRepository({
+      findBySha256: vi
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockImplementation(async () => (committed ? { asset: { id: "asset-1", storageRef: key } } : null)),
+      createWithDraftRecord: vi.fn().mockRejectedValue(new Error("database down")),
+    });
+    useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
+
+    await expect(useCase.execute(UPLOAD)).rejects.toThrow("database down");
+    expect(vi.mocked(storage.deleteObject).mock.calls).toEqual(committed ? [] : [[key]]);
+  });
+
   it("stores each upload under its own key, before the database transaction starts", async () => {
     await useCase.execute(UPLOAD);
     await useCase.execute(UPLOAD);
