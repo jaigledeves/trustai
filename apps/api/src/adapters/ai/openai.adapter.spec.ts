@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OpenAiAnalysisAdapter } from "./openai.adapter";
 
-const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
+const { createMock, clientOptions } = vi.hoisted(() => ({
+  createMock: vi.fn(),
+  clientOptions: vi.fn(),
+}));
 vi.mock("openai", () => ({
   default: class {
     chat = { completions: { create: createMock } };
+    constructor(options: unknown) {
+      clientOptions(options);
+    }
   },
 }));
 
@@ -63,5 +69,17 @@ describe("OpenAiAnalysisAdapter prompt hardening", () => {
     const { result } = await analyze("texto");
 
     expect(result.provenance.promptVersion).toBe("v2");
+  });
+});
+
+describe("OpenAiAnalysisAdapter time budget", () => {
+  it("gives up well before the analyze-document job expires (300 s)", () => {
+    new OpenAiAnalysisAdapter({ apiKey: "test-key" });
+
+    const { timeout, maxRetries } = clientOptions.mock.lastCall![0] as {
+      timeout: number;
+      maxRetries: number;
+    };
+    expect(timeout * (maxRetries + 1)).toBeLessThanOrEqual(120_000);
   });
 });

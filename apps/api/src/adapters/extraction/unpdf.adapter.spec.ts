@@ -1,36 +1,46 @@
+import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { NoTextLayerError } from "../../ports/text-extraction.port";
+import { NoTextLayerError, TextExtractionLimitError } from "../../ports/text-extraction.port";
 import { UnpdfTextExtractionAdapter } from "./unpdf.adapter";
 
 /**
- * Hand-crafted minimal single-page PDFs with byte-accurate xref offsets
- * (verified against unpdf's bundled PDF.js build) — no external fixture
- * files or extra dependencies needed just to get a parseable PDF in tests.
+ * Hand-crafted minimal PDFs, one page per content stream, with byte-accurate
+ * xref offsets (verified against unpdf's bundled PDF.js build) — no external
+ * fixture files or extra dependencies needed just to get a parseable PDF.
  */
-function buildMinimalPdf(contentStream: string): Buffer {
-  const objects: Record<number, string> = {
-    1: "<< /Type /Catalog /Pages 2 0 R >>",
-    2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    3: "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-    4: `<< /Length ${Buffer.byteLength(contentStream, "utf8")} >>\nstream\n${contentStream}\nendstream`,
-    5: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  };
+function buildMinimalPdf(...contentStreams: (string | Buffer)[]): Buffer {
+  const FONT_ID = 3;
+  const pageId = (index: number) => 4 + index * 2;
+  const kids = contentStreams.map((_, index) => `${pageId(index)} 0 R`).join(" ");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${kids}] /Count ${contentStreams.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...contentStreams.flatMap((stream, index) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents ${pageId(index) + 1} 0 R /Resources << /Font << /F1 ${FONT_ID} 0 R >> >> >>`,
+      typeof stream === "string"
+        ? `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`
+        : `<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n${stream.toString("latin1")}\nendstream`,
+    ]),
+  ];
 
   let pdf = "%PDF-1.4\n";
-  const offsets: number[] = [0];
-  for (let i = 1; i <= 5; i++) {
-    offsets[i] = Buffer.byteLength(pdf, "utf8");
-    pdf += `${i} 0 obj\n${objects[i]}\nendobj\n`;
+  const offsets = objects.map((object, index) => {
+    const offset = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xrefOffset = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
   }
-  const xrefOffset = Buffer.byteLength(pdf, "utf8");
-  pdf += "xref\n0 6\n0000000000 65535 f \n";
-  for (let i = 1; i <= 5; i++) {
-    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
-  }
-  pdf += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
 
-  return Buffer.from(pdf, "utf8");
+  return Buffer.from(pdf, "latin1");
 }
+
+const textPage = (text: string) => `BT /F1 24 Tf 50 100 Td (${text}) Tj ET`;
 
 describe("UnpdfTextExtractionAdapter (TextExtractionPort)", () => {
   it("extracts text from a PDF with a text layer", async () => {
@@ -54,5 +64,66 @@ describe("UnpdfTextExtractionAdapter (TextExtractionPort)", () => {
     const pdfBytes = buildMinimalPdf("BT /F1 24 Tf 50 100 Td (   ) Tj ET");
 
     await expect(adapter.extractText(pdfBytes)).rejects.toBeInstanceOf(NoTextLayerError);
+  });
+
+  it("joins the pages with collapsed whitespace", async () => {
+    const pdfBytes = buildMinimalPdf(textPage("One   two"), textPage("Three"));
+
+    expect(await new UnpdfTextExtractionAdapter().extractText(pdfBytes)).toBe("One two Three");
+  });
+
+  it("does not modify the bytes it receives", async () => {
+    const pdfBytes = buildMinimalPdf(textPage("Hello"));
+    const before = Buffer.from(pdfBytes);
+
+    await new UnpdfTextExtractionAdapter().extractText(pdfBytes);
+
+    expect(pdfBytes.equals(before)).toBe(true);
+  });
+
+  it("rejects bytes that are not a readable PDF", async () => {
+    const extraction = new UnpdfTextExtractionAdapter().extractText(Buffer.from("%PDF-1.4 broken"));
+
+    await expect(extraction).rejects.toThrow(/PDF/);
+  });
+});
+
+describe("UnpdfTextExtractionAdapter limits", () => {
+  it("reads only the first pages of a long document", async () => {
+    const adapter = new UnpdfTextExtractionAdapter({ maxPages: 2 });
+    const pdfBytes = buildMinimalPdf(textPage("One"), textPage("Two"), textPage("Three"));
+
+    expect(await adapter.extractText(pdfBytes)).toBe("One Two");
+  });
+
+  it("cuts the text at the character limit", async () => {
+    const adapter = new UnpdfTextExtractionAdapter({ maxCharacters: 5 });
+
+    expect(await adapter.extractText(buildMinimalPdf(textPage("Hello World")))).toBe("Hello");
+  });
+
+  it("stops a document that takes too long", async () => {
+    const adapter = new UnpdfTextExtractionAdapter({ timeoutMs: 1 });
+
+    await expect(adapter.extractText(buildMinimalPdf(textPage("Hello")))).rejects.toBeInstanceOf(
+      TextExtractionLimitError,
+    );
+  });
+
+  it("stops a document that needs too much memory", { timeout: 20_000 }, async () => {
+    const adapter = new UnpdfTextExtractionAdapter({ maxHeapMb: 32 });
+    // One operand that the parser must hold in memory whole.
+    const pdfBytes = buildMinimalPdf(`[${"<</A 1>>".repeat(400_000)}] TJ`);
+
+    await expect(adapter.extractText(pdfBytes)).rejects.toBeInstanceOf(TextExtractionLimitError);
+  });
+
+  it("stops a small file that inflates to a huge one", { timeout: 20_000 }, async () => {
+    const adapter = new UnpdfTextExtractionAdapter({ maxProcessGrowthMb: 128 });
+    const inflatesTo150Mb = deflateSync(Buffer.alloc(150 * 1024 * 1024, " "), { level: 1 });
+
+    await expect(adapter.extractText(buildMinimalPdf(inflatesTo150Mb))).rejects.toBeInstanceOf(
+      TextExtractionLimitError,
+    );
   });
 });

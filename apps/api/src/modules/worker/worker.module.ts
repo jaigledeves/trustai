@@ -37,7 +37,7 @@ import { JobRegistrationService } from "./job-registration.service";
     ConfirmAnchorHandler,
     { provide: TRUST_RECORD_REPOSITORY_PORT, useClass: PrismaTrustRecordRepository },
     { provide: ANCHOR_REPOSITORY_PORT, useClass: PrismaAnchorRepository },
-    { provide: TEXT_EXTRACTION_PORT, useClass: UnpdfTextExtractionAdapter },
+    { provide: TEXT_EXTRACTION_PORT, useFactory: () => new UnpdfTextExtractionAdapter() },
     // AI_ADAPTER env switch (openai|stub) — mirrors AssetsModule's
     // STORAGE_PORT useFactory pattern. Defaults to "stub" so environments
     // without OPENAI_API_KEY (like this one) keep working out of the box.
