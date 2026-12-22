@@ -111,7 +111,7 @@ describe("LoginForm (spec: Login and Session Establishment)", () => {
     server.use(
       http.post("http://localhost:3000/api/auth/login", () =>
         HttpResponse.json(
-          { status: 403, message: "Verifica tu email antes de iniciar sesión." },
+          { status: 403, message: "Tu cuenta todavía no está activada. Durante el piloto las cuentas se activan a mano." },
           { status: 403 },
         ),
       ),
@@ -123,7 +123,7 @@ describe("LoginForm (spec: Login and Session Establishment)", () => {
     await user.click(screen.getByRole("button", { name: "Ingresar" }));
 
     expect(
-      await screen.findByText("Verifica tu email antes de iniciar sesión."),
+      await screen.findByText("Tu cuenta todavía no está activada. Durante el piloto las cuentas se activan a mano."),
     ).toBeInTheDocument();
     expect(pushMock).not.toHaveBeenCalled();
   });

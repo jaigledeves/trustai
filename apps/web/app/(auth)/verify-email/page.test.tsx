@@ -50,7 +50,7 @@ describe("VerifyEmailPage (spec: Email Verification Landing)", () => {
     render(jsx);
 
     expect(
-      screen.getByText("El enlace es inválido o venció. Regístrate de nuevo para recibir uno nuevo."),
+      screen.getByText("El enlace es inválido o venció. Pide a quien te dio acceso que active tu cuenta."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ir a iniciar sesión" })).not.toBeInTheDocument();
     expect(

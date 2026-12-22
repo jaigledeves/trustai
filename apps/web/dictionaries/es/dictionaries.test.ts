@@ -58,10 +58,21 @@ describe("dictionaries/es", () => {
       "Email o contraseña incorrectos.",
     );
     expect(authDictionary.login.errorUnverifiedEmail).toBe(
-      "Verifica tu email antes de iniciar sesión.",
+      "Tu cuenta todavía no está activada. Durante el piloto las cuentas se activan a mano.",
     );
     // Register never reveals that an email is already in use (no enumeration).
     expect(authDictionary.register).not.toHaveProperty("errorDuplicateEmail");
+  });
+
+  it("account copy never promises an email while the notifier sends none", () => {
+    const copy = [
+      ...collectLeafValues(authDictionary.register),
+      ...collectLeafValues(authDictionary.forgotPassword),
+    ].join("\n");
+
+    expect(copy).not.toMatch(/revisa tu email|te envi(amos|aremos)|enviar enlace/i);
+    expect(authDictionary.register.successMessage).toMatch(/no se envían emails/);
+    expect(authDictionary.forgotPassword.successMessage).toMatch(/no se envían emails/);
   });
 
   it("certify give-up copy says auto-update STOPPED and to reload — never implies it keeps updating on its own (matches the cap returning `false`)", () => {

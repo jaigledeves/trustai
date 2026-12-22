@@ -26,7 +26,7 @@ export const verifyDictionary = {
   cta: {
     title: "¿Quieres certificar tus propios documentos?",
     subtitle:
-      "Crea una cuenta y obtén tu primer Registro Digital de Confianza verificable en minutos. Gratis durante el piloto.",
+      "Crea una cuenta y, cuando la activemos, obtén tu primer Registro Digital de Confianza verificable. Gratis durante el piloto.",
     button: "Crear cuenta gratis",
   },
   landing: {

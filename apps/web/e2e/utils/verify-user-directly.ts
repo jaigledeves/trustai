@@ -4,8 +4,8 @@ import { Client } from "pg";
  * Marks a just-registered user's email as verified directly in Postgres,
  * bypassing the real `/auth/verify-email?token=` flow.
  *
- * Why: `StubNotificationAdapter` (apps/api) intentionally only LOGS the raw
- * verification token (D9) — it is never exposed over HTTP. `apps/api`'s own
+ * Why: `StubNotificationAdapter` (apps/api) never exposes the raw
+ * verification token over HTTP, and only logs it when a local stack opts in. `apps/api`'s own
  * e2e suite captures it by overriding `NOTIFICATION_PORT` inside the same
  * Nest process (test/trust-records.e2e-spec.ts's `sentEmails` map); an
  * external, black-box Playwright test hitting a real running server has no

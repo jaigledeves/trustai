@@ -118,7 +118,7 @@ describe("POST /api/auth/login (spec: Login and Session Establishment)", () => {
     const body = await response.json();
 
     expect(response.status).toBe(403);
-    expect(body.message).toBe("Verifica tu email antes de iniciar sesión.");
+    expect(body.message).toBe("Tu cuenta todavía no está activada. Durante el piloto las cuentas se activan a mano.");
     expect(mockCookieStore.set).not.toHaveBeenCalled();
   });
 

@@ -225,7 +225,7 @@ export const landingDictionary = {
   cta: {
     title: "Certifica tu primer documento hoy",
     subtitle:
-      "Crea una cuenta y obtén tu primer Registro Digital de Confianza (DTR) verificable en minutos. Gratis durante el piloto.",
+      "Crea una cuenta y, cuando la activemos, obtén tu primer Registro Digital de Confianza (DTR) verificable. Gratis durante el piloto.",
     button: "Empezar ahora",
   },
   footer: {

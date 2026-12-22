@@ -49,7 +49,7 @@ sequenceDiagram
     participant W as Next.js (servidor)
     participant API as API NestJS
     participant DB as PostgreSQL
-    participant M as Email (stub → logs)
+    participant M as Notificador (stub, sin email)
 
     U->>B: Completa email + contraseña
     B->>W: POST /api/backend/auth/register
@@ -58,8 +58,8 @@ sequenceDiagram
     API->>DB: Crea User (emailVerified = false)
     API->>M: Emite token de verificación
     API-->>W: 201 Created
-    W-->>B: "Revisa tu email…" (sin login automático)
-    Note over M: El token sale por los logs de la API (sin SMTP real en el MVP)
+    W-->>B: "Recibimos tu solicitud…" (sin login automático)
+    Note over M: Sin proveedor de email, el token no sale de la API: la cuenta se activa con el comando `account` (12-Deployment). Los pasos siguientes aplican cuando el token llega al usuario
     U->>B: Abre /verify-email?token=...
     B->>W: GET /verify-email (Server Component)
     W->>API: GET /auth/verify-email?token=...
@@ -156,7 +156,7 @@ sequenceDiagram
     participant W as Next.js (servidor)
     participant API as API NestJS
     participant DB as PostgreSQL
-    participant M as Email (stub → logs)
+    participant M as Notificador (stub, sin email)
 
     Note over U,M: Paso 1 — Solicitud (siempre responde igual, exista o no el email)
     U->>B: Introduce su email en /forgot-password
@@ -170,7 +170,7 @@ sequenceDiagram
         API->>API: No hace nada (mismo tiempo de respuesta)
     end
     API-->>W: 200 { ok: true }
-    W-->>B: "Si el email existe, te enviamos un enlace" (copy anti-enumeración)
+    W-->>B: "Pide a quien te dio acceso un enlace" (mismo texto exista o no la cuenta)
 
     Note over U,DB: Paso 2 — Restablecimiento
     U->>B: Abre /reset-password?token=...
@@ -203,7 +203,8 @@ Notas de diseño verificadas contra el código:
   envío) ocurre dentro del caso de uso solo si hay usuario. No se filtra qué
   emails están registrados (misma política anti-enumeración que el login).
 - **El token vive hasheado.** Solo su SHA-256 se persiste; el token en claro
-  únicamente viaja al notificador (stub → logs en el MVP). Es de un solo uso
+  únicamente viaja al notificador, que no lo escribe en los logs salvo con
+  `NOTIFICATION_LOG_TOKENS=true` (solo desarrollo local). Es de un solo uso
   y caduca a las 24h.
 - **`emailVerified = true` al restablecer.** Poseer un enlace de reset que
   llegó al buzón demuestra propiedad del email, así que el reset también
@@ -379,19 +380,19 @@ Revisión de código enfocada en las fases A a D, sin pruebas contra
 producción: tres revisores por área y un verificador independiente que
 intentó refutar cada candidato.
 
-### Corregidos (PR #51)
+### Corregidos (PR #51, salvo fecha indicada)
 
 | Hallazgo | Severidad | Corrección |
 |---|---|---|
 | CSRF en el login del web: un formulario de otro sitio podía iniciar sesión en la cuenta del atacante | media | Login, logout y las escrituras del proxy exigen el mismo origen; el login exige `application/json` (`apps/web/lib/security/same-origin.ts`) |
 | Una transacción de anclaje revertida quedaba como certificada | baja | Se revisa el estado del recibo; si revirtió, se consulta la cadena antes de certificar y, si el hash no está anclado, el registro pasa a `FAILED` sin reintento automático (`apps/api/src/application/certification/jobs/confirm-anchor.handler.ts`) |
 | El registro revelaba si un email ya existía | baja | Misma respuesta 201 en ambos casos, aviso al titular y límite por cuenta (`apps/api/src/application/auth/register.use-case.ts`) |
+| Tokens de verificación y restablecimiento escritos en los logs por el notificador provisional (corregido el 2026-12-22) | sin clasificar | El notificador ya no registra tokens ni emails salvo activación explícita en desarrollo; el acceso se da con un comando de operador (`apps/api/src/cli/account-access.ts`) |
 
 ### Abiertos
 
 | Hallazgo | Estado | Siguiente paso |
 |---|---|---|
 | `enrichmentHash` sin sal: quien tenga el archivo y la prueba puede adivinar el nombre de archivo por fuerza bruta en su equipo, sin consultar a Ancrux | confirmado, baja | Esquema `dtr-3` con sal (ver `14-Roadmap.md`, sección 5) |
-| Tokens de verificación y restablecimiento escritos en los logs por el notificador provisional | a validar | Confirmar quién tiene acceso a los logs de Railway; sustituir el notificador por un servicio real o dejar de registrar los tokens |
 | Extracción de PDF y llamada a la IA sin límites de páginas, caracteres ni tiempo | a validar | Prueba local con un PDF de alta compresión; limitar páginas y texto y fijar `max_completion_tokens` |
 | Origen de la IP del cliente para los límites por IP | a validar | Confirmar el comportamiento de `X-Forwarded-For` en Vercel y la dirección que Railway entrega a la API |
