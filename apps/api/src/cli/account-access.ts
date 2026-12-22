@@ -18,7 +18,8 @@ import type { UserRepositoryPort } from "../ports/user-repository.port";
 const USAGE = [
   "Usage:",
   "  account pending              List the accounts waiting for activation",
-  "  account activate <email>     Activate an account; its password stays the same",
+  "  account activate <email>     Activate an account; its password stays the same.",
+  "                               Registration does not prove who owns the email: confirm it first",
   "  account reset-link <email>   Print a one-time link (24 h) to set a new password",
 ].join("\n");
 
@@ -62,14 +63,20 @@ export async function runAccountAccess(
 
   // Same use case as POST /auth/forgot-password, so the token rules (hash
   // only in the database, expiry, single use) live in one place.
+  let linkPrinted = false;
   const forgotPassword = new ForgotPasswordUseCase(users, {
     sendPasswordResetEmail: async (_email, rawToken) => {
+      linkPrinted = true;
       print(new URL(`/reset-password?token=${rawToken}`, webBaseUrl).toString());
     },
     sendVerificationEmail: async () => {},
     sendAccountExistsNotice: async () => {},
   });
   await forgotPassword.execute(email);
+  if (!linkPrinted) {
+    print("No link was created. Check the account and try again.");
+    return 1;
+  }
   return 0;
 }
 

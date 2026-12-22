@@ -58,6 +58,13 @@ describe("runAccountAccess", () => {
     expect(users.markEmailVerified).not.toHaveBeenCalled();
   });
 
+  it("fails when the account disappears before the link is issued", async () => {
+    users.findByEmail.mockResolvedValueOnce(user).mockResolvedValueOnce(null);
+
+    expect(await run("reset-link", user.email)).toBe(1);
+    expect(lines.join("\n")).toContain("No link was created");
+  });
+
   it.each(["activate", "reset-link"])("%s changes nothing for an unknown email", async (command) => {
     expect(await run(command, "nadie@example.com")).toBe(1);
     expect(users.markEmailVerified).not.toHaveBeenCalled();
