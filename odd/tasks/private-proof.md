@@ -1,0 +1,29 @@
+# Feature: private-proof
+
+**Objective:** certify a PDF without the file leaving the user's device.
+**Branches:** one per delivery, first `feat/private-proof-format`. **Delivery:** four stacked-to-main pull requests. **Tests:** vitest (`pnpm test` per package), TDD.
+
+## Specs
+
+- S1: The browser computes the SHA-256 and sends only the hash, the size and the type. The file is never sent.
+- S2: Ancrux may know the file hash ("huella simple"). There is no user-held key.
+- S3: A new `dtr-3` format carries the mode (full or private) inside the anchored data, plus a random value. New full certifications also move to `dtr-3`, which closes the finding of the guessable file name.
+- S4: `ancrux-proof-2` shows the mode to whoever verifies. `dtr-1` and `dtr-2` records and `ancrux-proof-1` keep working unchanged.
+- S5: The API gets a route that receives only the hash. The stored copy becomes optional in the database.
+- S6: The user picks the mode when certifying. Steps in private mode: choose, confirm, anchor. No AI analysis.
+- S7: Private records do not offer verification by uploading the file; the check runs in the browser or the CLI.
+- S8: The screens say that Ancrux cannot check that the file is a valid PDF or what it says, and that there is no copy if the user loses it.
+- S9: If the file is already certified in the organization, that record is shown. A private record cannot become a full one.
+- S10: First version: PDF up to 10 MB. The contract does not change.
+
+## Tasks
+
+- [x] T1 (S3, S4): `dtr-3` and `ancrux-proof-2` in `dtr-core`, ADR-017. Inline. RED 18 failed, GREEN 143 passed. Commit `1910221`. S3 is complete once T2 emits the format.
+- [ ] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract.
+- [ ] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline.
+- [ ] T4 (S4, S7, S8): CLI output and documentation. Inline.
+
+## Log
+
+- L1 (2026-12-22), user on "¿Preparo esa propuesta?": "adelante". After the proposal and "¿Vamos con la huella simple?": "ok".
+- Assumption: the random value is created by the server when the record is confirmed; it is stored, and never published in the proof package.

@@ -1,6 +1,7 @@
 import { ANCHOR_REGISTRY_DEPLOYMENTS } from "./anchor-registry.js";
 import { sha256Hex } from "./hash.js";
-import { ProofPackageV1Schema, verifyProofPackageAgainstFile } from "./proof-package.js";
+import { PROOF_PACKAGE_FORMAT_V2, ProofPackageSchema, verifyProofPackageAgainstFile } from "./proof-package.js";
+import type { DtrMode } from "./schema.js";
 
 /**
  * Independent verification of a dtr-2 record (roadmap C2/C4/C5, ADR-016):
@@ -87,6 +88,8 @@ export type VerificationOutcome = "verified" | "failed" | "legacy" | "not_found"
 
 export interface IndependentVerificationResult {
   outcome: VerificationOutcome;
+  /** Anchored certification mode; set only for a verified dtr-3 record. */
+  mode?: DtrMode;
   steps: VerificationStep[];
 }
 
@@ -244,7 +247,7 @@ export async function runIndependentVerification(
     steps.push({ id: "proof", status: "failed", code: "proof_not_found", facts: [] });
     return finish(steps, "not_found");
   }
-  const parsed = ProofPackageV1Schema.safeParse(fetched.body);
+  const parsed = ProofPackageSchema.safeParse(fetched.body);
   if (!parsed.success) {
     steps.push({ id: "proof", status: "failed", code: "proof_invalid", facts: [] });
     return finish(steps, "failed");
@@ -362,5 +365,6 @@ export async function runIndependentVerification(
 
   // e. Verified independently only when every step passed.
   const allOk = steps.every((step) => step.status === "ok");
-  return finish(steps, allOk ? "verified" : "failed");
+  const result = finish(steps, allOk ? "verified" : "failed");
+  return allOk && proof.format === PROOF_PACKAGE_FORMAT_V2 ? { ...result, mode: proof.dtr.mode } : result;
 }
