@@ -17,6 +17,7 @@ import type {
   TrustRecordWithAssetAndAnchor,
 } from "../../ports/trust-record-repository.port";
 import type { TransactionHandle } from "../../ports/queue.port";
+import { toDomainMode } from "./certification-mode";
 import { PrismaService } from "./prisma.service";
 
 /**
@@ -101,6 +102,7 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
         select: {
           id: true,
           state: true,
+          mode: true,
           aiClassification: true,
           createdAt: true,
           asset: { select: { filename: true } },
@@ -116,6 +118,7 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
       items: records.map((record) => ({
         id: record.id,
         state: this.toDomainState(record.state),
+        mode: toDomainMode(record.mode),
         filename: record.asset.filename,
         aiClassification: record.aiClassification,
         createdAt: record.createdAt,
@@ -185,6 +188,7 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
         state: "READY",
         canonicalHash: fields.canonicalHash,
         issuedAt: new Date(fields.issuedAt),
+        ...(fields.enrichmentSalt !== undefined ? { enrichmentSalt: fields.enrichmentSalt } : {}),
       },
     });
   }
@@ -268,6 +272,8 @@ export class PrismaTrustRecordRepository implements TrustRecordRepositoryPort {
       record.anchorId,
       record.createdAt,
       record.updatedAt,
+      toDomainMode(record.mode),
+      record.enrichmentSalt,
     );
   }
 

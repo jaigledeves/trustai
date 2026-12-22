@@ -1,7 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import { ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { computeDtr2Hashes, parseAnyTrustRecord } from "@trustai/dtr-core";
+import { computeDtr3Hashes, parseAnyTrustRecord } from "@trustai/dtr-core";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/adapters/prisma/prisma.service";
@@ -198,16 +198,18 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       const asset = await prisma.digitalAsset.findUnique({
         where: { id: afterConfirm!.assetId },
       });
-      // New records are dtr-2 (ADR-015): the stored and anchored value is
-      // the anchorHash over { schemaVersion, issuedAt, coreHash, enrichmentHash }.
-      expect(afterConfirm!.schemaVersion).toBe("dtr-2");
+      // New records are dtr-3 (ADR-017): the stored and anchored value is
+      // the anchorHash over { schemaVersion, mode, issuedAt, coreHash, enrichmentHash }.
+      expect(afterConfirm!.schemaVersion).toBe("dtr-3");
       const parsedReference = parseAnyTrustRecord({
-        schemaVersion: "dtr-2",
+        schemaVersion: "dtr-3",
+        mode: "full",
         issuedAt: afterConfirm!.issuedAt!.toISOString(),
         core: {
           asset: { sha256: asset!.sha256, mimeType: asset!.mimeType, sizeBytes: asset!.sizeBytes },
         },
         enrichment: {
+          salt: afterConfirm!.enrichmentSalt,
           asset: asset!.filename ? { filename: asset!.filename } : {},
           analysis: {
             summary: afterConfirm!.aiSummary,
@@ -224,10 +226,10 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
           },
         },
       });
-      if (!parsedReference.ok || parsedReference.record.schemaVersion !== "dtr-2") {
-        throw new Error(`reference record did not parse as dtr-2: ${JSON.stringify(parsedReference)}`);
+      if (!parsedReference.ok || parsedReference.record.schemaVersion !== "dtr-3") {
+        throw new Error(`reference record did not parse as dtr-3: ${JSON.stringify(parsedReference)}`);
       }
-      const reference = await computeDtr2Hashes(parsedReference.record);
+      const reference = await computeDtr3Hashes(parsedReference.record);
       expect(confirmRes.body.canonicalHash).toBe(reference.anchorHash);
     });
 

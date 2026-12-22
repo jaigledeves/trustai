@@ -22,6 +22,8 @@ function buildFakePrismaTrustRecordRow(overrides: Record<string, unknown> = {}) 
   return {
     id: "tr-1",
     schemaVersion: "1.0.0",
+    mode: "FULL",
+    enrichmentSalt: null,
     assetId: "asset-1",
     assetHash: "hash-1",
     canonicalHash: null,
@@ -153,6 +155,7 @@ describe("PrismaTrustRecordRepository.findAllForOrganization (RNF-004: org-scope
         select: {
           id: true,
           state: true,
+          mode: true,
           aiClassification: true,
           createdAt: true,
           asset: { select: { filename: true } },
@@ -167,6 +170,7 @@ describe("PrismaTrustRecordRepository.findAllForOrganization (RNF-004: org-scope
       {
         id: "tr-1",
         state: "DRAFT",
+        mode: "FULL",
         aiClassification: "Contrato",
         createdAt,
         asset: { filename: "doc.pdf" },
@@ -174,6 +178,7 @@ describe("PrismaTrustRecordRepository.findAllForOrganization (RNF-004: org-scope
       {
         id: "tr-2",
         state: "READY",
+        mode: "PRIVATE",
         aiClassification: null,
         createdAt,
         asset: { filename: null },
@@ -190,6 +195,7 @@ describe("PrismaTrustRecordRepository.findAllForOrganization (RNF-004: org-scope
         {
           id: "tr-1",
           state: "DRAFT",
+          mode: "full",
           filename: "doc.pdf",
           aiClassification: "Contrato",
           createdAt,
@@ -197,6 +203,7 @@ describe("PrismaTrustRecordRepository.findAllForOrganization (RNF-004: org-scope
         {
           id: "tr-2",
           state: "READY",
+          mode: "private",
           filename: null,
           aiClassification: null,
           createdAt,

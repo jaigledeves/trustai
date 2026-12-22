@@ -96,7 +96,6 @@ completar la visión; no se implementarán sin esa necesidad.
 | Producto | Linaje de versiones (`parent` / `supersedes`); identidad del emisor (firma del DTR, DID o X.509) |
 | Escala | Merkle batching (mencionado en ADR-003, sin implementar); migración a Base Mainnet con política de longevidad |
 | Madurez | Verificación del contrato también en Basescan (ya verificado en Sourcify); migración a NestJS 11, Zod 4 y Vitest 4 (los avisos críticos restantes de `tinypool` son solo de desarrollo y dependen de Vitest) |
-| Seguridad (revisión 2026-10-04) | Esquema `dtr-3` con sal aleatoria en el enriquecimiento: hoy `enrichmentHash` no lleva sal y quien tiene el archivo y la prueba puede adivinar el nombre de archivo por fuerza bruta en su equipo, sin consultar a Ancrux; requiere nuevo ADR y nuevo formato de prueba |
 | Seguridad (revisión 2026-10-04) | Validar fuera del código: (1) la extracción de texto del PDF y la llamada a la IA no limitan páginas, caracteres ni tiempo, y el worker corre en el mismo proceso que la API; (2) el límite por IP depende de que Vercel sobrescriba `X-Forwarded-For` y de la dirección que Railway entrega a la API |
 
 ## 6. Descartado

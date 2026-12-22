@@ -1,7 +1,7 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
 import { sha256Hex, verifyAssetAgainstRecord } from "@trustai/dtr-core";
 import { AnchorStatus, type Anchor } from "../../domain/anchor.entity";
-import { TrustRecordState, type TrustRecord } from "../../domain/trust-record.entity";
+import { TrustRecordState, type CertificationMode, type TrustRecord } from "../../domain/trust-record.entity";
 import { ANCHOR_PORT, type AnchorExistenceStatus, type AnchorPort } from "../../ports/anchor.port";
 import {
   TRUST_RECORD_REPOSITORY_PORT,
@@ -43,6 +43,8 @@ export interface VerifyResult {
    */
   resolved: boolean;
   verdict: VerifyVerdict;
+  /** `null` when the id did not resolve to a record. */
+  mode: CertificationMode | null;
   /** `null` only for INVALID_RECORD — no record to report chain state for. */
   chainAnchor: VerifyChainAnchor | null;
   /** Populated only for VALID/PENDING_ANCHOR via `verifyByUpload` — never for `verifyByHash` (INV-41), never for ASSET_MISMATCH/INVALID_RECORD. */
@@ -75,6 +77,13 @@ const EXPLANATIONS: Record<VerifyVerdict, string> = {
   INVALID_RECORD: "No valid certified record exists for this identifier.",
 };
 
+/** A private record is only checked by id here: the server never sees the file (ADR-017). */
+const PRIVATE_EXPLANATIONS: Partial<Record<VerifyVerdict, string>> = {
+  VALID:
+    "This private record's hash is confirmed on-chain. Ancrux never received the file: compare it in your browser or with the command line tool.",
+  PENDING_ANCHOR: "This private record is confirmed but is still awaiting on-chain confirmation.",
+};
+
 /**
  * public-verification (UC-02): the core no-auth verification logic behind
  * both `GET /public/verify/:id` (`verifyByHash`, hash-only, INV-41 — never
@@ -83,7 +92,7 @@ const EXPLANATIONS: Record<VerifyVerdict, string> = {
  *
  * Reuses `verifyAssetAgainstRecord` from `@trustai/dtr-core` as-is for the
  * upload path, rebuilding the candidate with `buildStoredRecordCandidate`
- * (dtr-core's builder, exactly as `ConfirmReviewUseCase.confirm` does), for both dtr-1 and dtr-2 records — this is what makes the
+ * (dtr-core's builder, exactly as `ConfirmReviewUseCase.confirm` does), for every schema version — this is what makes the
  * verdict independently reproducible (spec: "Independent
  * Reproducibility").
  *
@@ -111,13 +120,13 @@ export class VerifyDocumentUseCase {
       params.trustRecordId,
     );
     if (!found) {
-      return this.buildResult({ resolved: false, verdict: "INVALID_RECORD", chainAnchor: null, analysis: null });
+      return this.buildResult({ resolved: false, mode: null, verdict: "INVALID_RECORD", chainAnchor: null, analysis: null });
     }
 
     const bucket = this.classify(found.trustRecord.state);
 
     if (bucket === "NOT_CERTIFIABLE") {
-      return this.finish(found.trustRecord.id, "HASH_ONLY", params.channel, {
+      return this.finish(found.trustRecord, "HASH_ONLY", params.channel, {
         resolved: true,
         verdict: "INVALID_RECORD",
         chainAnchor: null,
@@ -126,7 +135,7 @@ export class VerifyDocumentUseCase {
     }
 
     if (bucket === "PENDING") {
-      return this.finish(found.trustRecord.id, "HASH_ONLY", params.channel, {
+      return this.finish(found.trustRecord, "HASH_ONLY", params.channel, {
         resolved: true,
         verdict: "PENDING_ANCHOR",
         chainAnchor: this.buildUnconfirmedChainAnchor(found.anchor),
@@ -138,7 +147,7 @@ export class VerifyDocumentUseCase {
     // fallback below only guards against otherwise-impossible data
     // corruption, never throws.
     if (!found.trustRecord.canonicalHash) {
-      return this.finish(found.trustRecord.id, "HASH_ONLY", params.channel, {
+      return this.finish(found.trustRecord, "HASH_ONLY", params.channel, {
         resolved: true,
         verdict: "INVALID_RECORD",
         chainAnchor: null,
@@ -148,9 +157,9 @@ export class VerifyDocumentUseCase {
 
     const chainAnchor = await this.resolveChainAnchor(found.trustRecord.canonicalHash, found.anchor);
     if (!chainAnchor) {
-      return this.finishChainDenied(found.trustRecord.id, "HASH_ONLY", params.channel);
+      return this.finishChainDenied(found.trustRecord, "HASH_ONLY", params.channel);
     }
-    return this.finish(found.trustRecord.id, "HASH_ONLY", params.channel, {
+    return this.finish(found.trustRecord, "HASH_ONLY", params.channel, {
       resolved: true,
       verdict: "VALID",
       chainAnchor,
@@ -163,13 +172,24 @@ export class VerifyDocumentUseCase {
       params.trustRecordId,
     );
     if (!found) {
-      return this.buildResult({ resolved: false, verdict: "INVALID_RECORD", chainAnchor: null, analysis: null });
+      return this.buildResult({ resolved: false, mode: null, verdict: "INVALID_RECORD", chainAnchor: null, analysis: null });
+    }
+
+    // ADR-017: the promise is that the file stays on the person's device, so
+    // the server never offers a verdict in exchange for it.
+    if (found.trustRecord.mode === "private") {
+      throw new ConflictException({
+        statusCode: 409,
+        error: "Conflict",
+        message: "This is a private record: check the file in your browser or with the command line tool",
+        reason: "private_record",
+      });
     }
 
     const bucket = this.classify(found.trustRecord.state);
 
     if (bucket === "NOT_CERTIFIABLE") {
-      return this.finish(found.trustRecord.id, "FULL", params.channel, {
+      return this.finish(found.trustRecord, "FULL", params.channel, {
         resolved: true,
         verdict: "INVALID_RECORD",
         chainAnchor: null,
@@ -185,7 +205,7 @@ export class VerifyDocumentUseCase {
       // Defensive: the DB-rebuilt candidate failed to parse as a valid DTR
       // (should not happen for a READY+ record — INV-22/24/26 guarantee a
       // complete, valid shape by the time it leaves DRAFT). Never throws.
-      return this.finish(found.trustRecord.id, "FULL", params.channel, {
+      return this.finish(found.trustRecord, "FULL", params.channel, {
         resolved: true,
         verdict: "INVALID_RECORD",
         chainAnchor: null,
@@ -194,7 +214,7 @@ export class VerifyDocumentUseCase {
     }
 
     if (verification.status === "asset_mismatch") {
-      return this.finish(found.trustRecord.id, "FULL", params.channel, {
+      return this.finish(found.trustRecord, "FULL", params.channel, {
         resolved: true,
         verdict: "ASSET_MISMATCH",
         chainAnchor: null,
@@ -210,7 +230,7 @@ export class VerifyDocumentUseCase {
       this.logger.warn(
         `Trust record ${found.trustRecord.id} no longer matches its certified canonicalHash; returning INVALID_RECORD`,
       );
-      return this.finish(found.trustRecord.id, "FULL", params.channel, {
+      return this.finish(found.trustRecord, "FULL", params.channel, {
         resolved: true,
         verdict: "INVALID_RECORD",
         chainAnchor: null,
@@ -221,7 +241,7 @@ export class VerifyDocumentUseCase {
     const analysis = this.buildAnalysis(found.trustRecord);
 
     if (bucket === "PENDING") {
-      return this.finish(found.trustRecord.id, "FULL", params.channel, {
+      return this.finish(found.trustRecord, "FULL", params.channel, {
         resolved: true,
         verdict: "PENDING_ANCHOR",
         chainAnchor: this.buildUnconfirmedChainAnchor(found.anchor),
@@ -232,9 +252,9 @@ export class VerifyDocumentUseCase {
     // CERTIFIED — the chain is read with the (now proven equal) certified hash.
     const chainAnchor = await this.resolveChainAnchor(verification.canonicalHash, found.anchor);
     if (!chainAnchor) {
-      return this.finishChainDenied(found.trustRecord.id, "FULL", params.channel);
+      return this.finishChainDenied(found.trustRecord, "FULL", params.channel);
     }
-    return this.finish(found.trustRecord.id, "FULL", params.channel, {
+    return this.finish(found.trustRecord, "FULL", params.channel, {
       resolved: true,
       verdict: "VALID",
       chainAnchor,
@@ -319,14 +339,14 @@ export class VerifyDocumentUseCase {
    * INVALID_RECORD; the warning carries the record id only.
    */
   private finishChainDenied(
-    trustRecordId: string,
+    trustRecord: TrustRecord,
     type: VerificationAttemptType,
     channel: VerificationAttemptChannel,
   ): Promise<VerifyResult> {
     this.logger.warn(
-      `Trust record ${trustRecordId} is CERTIFIED but its hash is not anchored on-chain; returning INVALID_RECORD`,
+      `Trust record ${trustRecord.id} is CERTIFIED but its hash is not anchored on-chain; returning INVALID_RECORD`,
     );
-    return this.finish(trustRecordId, type, channel, {
+    return this.finish(trustRecord, type, channel, {
       resolved: true,
       verdict: "INVALID_RECORD",
       chainAnchor: null,
@@ -335,7 +355,7 @@ export class VerifyDocumentUseCase {
   }
 
   private async finish(
-    trustRecordId: string,
+    trustRecord: TrustRecord,
     type: VerificationAttemptType,
     channel: VerificationAttemptChannel,
     fields: { resolved: true; verdict: VerifyVerdict; chainAnchor: VerifyChainAnchor | null; analysis: VerifyAnalysis | null },
@@ -344,12 +364,13 @@ export class VerifyDocumentUseCase {
     // reach here — the unresolved (`resolved: false`) path returns before
     // calling this method, so `record()` is never invoked for an unknown
     // id (required FK, no migration to make it nullable).
-    await this.verificationAttemptRepository.record({ trustRecordId, type, verdict: fields.verdict, channel });
-    return this.buildResult(fields);
+    await this.verificationAttemptRepository.record({ trustRecordId: trustRecord.id, type, verdict: fields.verdict, channel });
+    return this.buildResult({ ...fields, mode: trustRecord.mode });
   }
 
   private buildResult(fields: {
     resolved: boolean;
+    mode: CertificationMode | null;
     verdict: VerifyVerdict;
     chainAnchor: VerifyChainAnchor | null;
     analysis: VerifyAnalysis | null;
@@ -357,9 +378,12 @@ export class VerifyDocumentUseCase {
     return {
       resolved: fields.resolved,
       verdict: fields.verdict,
+      mode: fields.mode,
       chainAnchor: fields.chainAnchor,
       analysis: fields.analysis,
-      explanation: EXPLANATIONS[fields.verdict],
+      explanation:
+        (fields.mode === "private" ? PRIVATE_EXPLANATIONS[fields.verdict] : undefined) ??
+        EXPLANATIONS[fields.verdict],
       disclaimer: EIDAS_DISCLAIMER,
       verifiedAt: new Date().toISOString(),
     };

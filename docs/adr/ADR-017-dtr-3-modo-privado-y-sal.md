@@ -63,4 +63,8 @@ verificar.
   se certificó. No puede leer su contenido.
 - Conviven tres esquemas y dos formatos de paquete.
 - Las versiones anteriores del CLI rechazan `ancrux-proof-2`.
-- La API sigue emitiendo `dtr-2` hasta que se entregue el soporte de `dtr-3`.
+- La API emite `dtr-3` en todos los registros nuevos. Un borrador creado antes
+  conserva su versión y se confirma con ella.
+- La sal se genera al confirmar el registro y no sale del servidor. Si se
+  pierde, Ancrux no puede recalcular `enrichmentHash`, pero el paquete de
+  prueba ya descargado sigue siendo válido.

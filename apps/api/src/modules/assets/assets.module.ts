@@ -4,6 +4,7 @@ import { AesGcmAdapter } from "../../adapters/crypto/aes-gcm.adapter";
 import { PrismaDigitalAssetRepository } from "../../adapters/prisma/digital-asset.repository";
 import { PrismaService } from "../../adapters/prisma/prisma.service";
 import { S3StorageAdapter } from "../../adapters/storage/s3.adapter";
+import { RegisterPrivateAssetUseCase } from "../../application/certification/register-private-asset.use-case";
 import { UploadAssetUseCase } from "../../application/certification/upload-asset.use-case";
 import { DIGITAL_ASSET_REPOSITORY_PORT } from "../../ports/digital-asset-repository.port";
 import { ENCRYPTION_PORT } from "../../ports/encryption.port";
@@ -19,6 +20,7 @@ import { AssetsController } from "./assets.controller";
   providers: [
     PrismaService,
     UploadAssetUseCase,
+    RegisterPrivateAssetUseCase,
     { provide: DIGITAL_ASSET_REPOSITORY_PORT, useClass: PrismaDigitalAssetRepository },
     { provide: ENCRYPTION_PORT, useClass: AesGcmAdapter },
     {

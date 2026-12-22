@@ -62,15 +62,16 @@ Eso es TODO el contrato. Cada línea que no está aquí es una decisión
 
 ## Qué se ancla (recordatorio ADR-015/003)
 
-El valor anclado de un DTR es su `canonicalHash` almacenado: en `dtr-2`
-(esquema emitido desde ADR-015) es el `anchorHash` =
-SHA-256(JCS(`{ schemaVersion, issuedAt, coreHash, enrichmentHash }`)); en
+El valor anclado de un DTR es su `canonicalHash` almacenado: en `dtr-3`
+(esquema emitido desde ADR-017) es el `anchorHash` =
+SHA-256(JCS(`{ schemaVersion, mode, issuedAt, coreHash, enrichmentHash }`));
+en `dtr-2` (ADR-015), el mismo cálculo sin `mode`; en
 los DTR `dtr-1` ya existentes es el SHA-256 del registro canónico completo
 (ADR-001). El contrato no cambia: un `bytes32` por ancla.
 
 | Estrategia | Qué contiene el `bytes32` | Verificación |
 |---|---|---|
-| Individual (MVP) | `canonicalHash` del DTR (`anchorHash` en `dtr-2`) | `anchoredAt[hash] > 0` |
+| Individual (MVP) | `canonicalHash` del DTR (`anchorHash` en `dtr-2` y `dtr-3`) | `anchoredAt[hash] > 0` |
 | Batching Merkle (producción) | Merkle root de N `canonicalHash` | Merkle proof (en el DTR) hasta el root + `anchoredAt[root] > 0` |
 
 La verificación de Merkle proofs vive en `dtr-core` (off-chain), no en
@@ -81,7 +82,7 @@ el contrato: verificar en cadena costaría gas sin añadir garantías.
 Un verificador sin relación con Ancrux puede:
 
 1. Canonicalizar el DTR (spec pública, `dtr-core` open source) y
-   calcular el valor anclado: en `dtr-2`, `coreHash` (reproducible
+   calcular el valor anclado: en `dtr-2` y `dtr-3`, `coreHash` (reproducible
    desde el archivo), `enrichmentHash` y `anchorHash`; en `dtr-1`, el
    SHA-256 del registro completo.
 2. Llamar `anchoredAt(hash)` en cualquier nodo RPC público de la red, o

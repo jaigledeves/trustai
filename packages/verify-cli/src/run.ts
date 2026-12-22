@@ -1,6 +1,6 @@
 import {
   MAX_FILE_BYTES,
-  ProofPackageV1Schema,
+  ProofPackageSchema,
   runIndependentVerification,
   type ChainReader,
   type ProofFetchResult,
@@ -104,7 +104,7 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
   const fetchProof = async (id: string) => {
     const fetched = await loadProof(id);
     if (fetched.status === "ok") {
-      const proof = ProofPackageV1Schema.safeParse(fetched.body);
+      const proof = ProofPackageSchema.safeParse(fetched.body);
       if (proof.success && proof.data.anchor.blockNumber) extras.blockNumber = proof.data.anchor.blockNumber;
     }
     return fetched;

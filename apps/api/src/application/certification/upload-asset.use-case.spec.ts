@@ -37,6 +37,7 @@ function buildRepository(overrides: Partial<DigitalAssetRepositoryPort> = {}): D
           new Date(),
         ),
         trustRecordId: "trust-record-1",
+        mode: "full",
       };
       if (onCreatedWithinTransaction) {
         await onCreatedWithinTransaction(FAKE_TX, {
@@ -154,7 +155,7 @@ describe("UploadAssetUseCase", () => {
       filename: "contract.pdf",
     });
 
-    expect(result).toEqual({ assetId: "asset-1", trustRecordId: "trust-record-1", duplicate: false });
+    expect(result).toEqual({ assetId: "asset-1", trustRecordId: "trust-record-1", mode: "full", duplicate: false });
   });
 
   it("same-org dedup: returns the existing DTR reference and does not store or create anything new (RF-012)", async () => {
@@ -173,6 +174,7 @@ describe("UploadAssetUseCase", () => {
           new Date(),
         ),
         trustRecordId: "existing-trust-record",
+        mode: "private",
       }),
     });
     useCase = new UploadAssetUseCase(repository, storage, encryption, queue);
@@ -188,6 +190,7 @@ describe("UploadAssetUseCase", () => {
     expect(result).toEqual({
       assetId: "existing-asset",
       trustRecordId: "existing-trust-record",
+      mode: "private",
       duplicate: true,
     });
     expect(encryption.encrypt).not.toHaveBeenCalled();

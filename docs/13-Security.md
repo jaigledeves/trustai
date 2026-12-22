@@ -278,9 +278,10 @@ Aplica a `POST /assets` (certificación, autenticado) y a `POST
 |---|---|---|
 | Tamaño máximo | `MAX_UPLOAD_BYTES` (10 MB por defecto; valores inválidos usan el default). Multer corta el flujo al superar el límite, así que un cuerpo excesivo nunca se carga entero, y responde **413**. Un único archivo por petición. | `apps/api/src/modules/uploads/upload-limits.ts` |
 | Tipo de archivo | En `POST /assets`, el MIME declarado es solo un filtro rápido: decide la firma `%PDF-` en el offset 0. Si falla, **400**. El MIME que entra en el DTR es el verificado por el servidor (`application/pdf`), no el del cliente. | `apps/api/src/modules/assets/assets.controller.ts` |
-| Verificación pública | Solo límite de tamaño, sin comprobar la firma: se hashea lo que se sube y un archivo distinto recibe su veredicto normal (`ASSET_MISMATCH` / `INVALID_RECORD`), no un 400. | `apps/api/src/modules/public-verification/public-verification.controller.ts` |
+| Certificación privada | `POST /assets/private` recibe solo la huella SHA-256, el tipo y el tamaño que declara el navegador; cualquier otro campo se descarta. Se validan el formato de la huella, el tipo `application/pdf` y el mismo tamaño máximo. El servidor no puede comprobar que el archivo sea un PDF válido ([ADR-017](adr/ADR-017-dtr-3-modo-privado-y-sal.md)). | `apps/api/src/modules/assets/dto/register-private-asset.dto.ts` |
+| Verificación pública | Solo límite de tamaño, sin comprobar la firma: se hashea lo que se sube y un archivo distinto recibe su veredicto normal (`ASSET_MISMATCH` / `INVALID_RECORD`), no un 400. Un registro privado responde **409** (`private_record`): se comprueba en el navegador o con el CLI. | `apps/api/src/modules/public-verification/public-verification.controller.ts` |
 | Límite del proxy de Vercel | La certificación pasa por la Vercel Function del proxy (`/api/backend/[...path]`), que limita el cuerpo a unos 4,5 MB: en Vercel ese es el límite efectivo. La verificación pública llama directamente a la API. | [12-Deployment.md, Límites de subida](12-Deployment.md#límites-de-subida), `apps/web/app/api/backend/[...path]/route.ts` |
-| Límite de frecuencia | Subida: 5 por minuto por usuario (`UPLOAD_THROTTLE_LIMIT`). Verificación pública: 60/min en `GET` y 20/min en `POST` (`PUBLIC_VERIFY_*_THROTTLE_LIMIT`). | `apps/api/src/modules/assets/assets.controller.ts`, `apps/api/src/modules/public-verification/public-verification.controller.ts` |
+| Límite de frecuencia | Subida y certificación privada: 5 por minuto por usuario en cada ruta (`UPLOAD_THROTTLE_LIMIT`). Verificación pública: 60/min en `GET` y 20/min en `POST` (`PUBLIC_VERIFY_*_THROTTLE_LIMIT`). | `apps/api/src/modules/assets/assets.controller.ts`, `apps/api/src/modules/public-verification/public-verification.controller.ts` |
 
 ## 9. Aislamiento entre organizaciones
 
@@ -312,9 +313,9 @@ acotado (INV-41):
 
 | Endpoint | Expone | No expone |
 |---|---|---|
-| `GET /public/verify/:id` | Existencia, estado y veredicto del anclaje. El DTO no tiene campo de análisis. | Análisis IA, contenido |
+| `GET /public/verify/:id` | Existencia, modo, estado y veredicto del anclaje. El DTO no tiene campo de análisis. | Análisis IA, contenido |
 | `POST /public/verify/:id` | Lo anterior y el análisis IA, solo si el archivo subido coincide con el certificado | Análisis IA si el archivo no coincide |
-| `GET /public/verify/:id/proof` | Paquete `ancrux-proof-1`: hashes, algoritmos y coordenadas del anclaje ([ADR-016](adr/ADR-016-paquete-de-prueba-publico.md)) | Análisis IA, procedencia, nombre de archivo |
+| `GET /public/verify/:id/proof` | Paquete `ancrux-proof-1` (`dtr-2`) o `ancrux-proof-2` (`dtr-3`, con el modo): hashes, algoritmos y coordenadas del anclaje ([ADR-016](adr/ADR-016-paquete-de-prueba-publico.md), [ADR-017](adr/ADR-017-dtr-3-modo-privado-y-sal.md)) | Análisis IA, procedencia, nombre de archivo, sal |
 
 Código: `apps/api/src/modules/public-verification/public-verification.controller.ts`,
 `apps/api/src/modules/public-verification/dto/verify-hash-response.dto.ts`,
@@ -404,7 +405,7 @@ intentó refutar cada candidato.
 
 | Hallazgo | Estado | Siguiente paso |
 |---|---|---|
-| `enrichmentHash` sin sal: quien tenga el archivo y la prueba puede adivinar el nombre de archivo por fuerza bruta en su equipo, sin consultar a Ancrux | confirmado, baja | Esquema `dtr-3` con sal (ver `14-Roadmap.md`, sección 5) |
+| `enrichmentHash` sin sal en los registros `dtr-2` ya emitidos: quien tenga el archivo y la prueba puede adivinar el nombre de archivo por fuerza bruta en su equipo, sin consultar a Ancrux | corregido para los registros nuevos (`dtr-3`, ADR-017); aceptado para los `dtr-2`, porque lo anclado no se puede cambiar | Ninguno |
 | Extracción de PDF y llamada a la IA sin límites de páginas, caracteres ni tiempo | a validar | Prueba local con un PDF de alta compresión; limitar páginas y texto y fijar `max_completion_tokens` |
 | Avisos restantes de `pnpm audit --prod` (2026-12-22): `zod` 3 y `deepmerge-ts` (altos), `file-type` (dos) y `@nestjs/core` 10 (moderados) | aceptado por ahora: la corrección exige una versión mayor y una búsqueda en el código no encontró uso directo de las funciones afectadas | Migrar a NestJS 11 y Zod 4, y revisar `deepmerge-ts` al actualizar Prisma |
 | Origen de la IP del cliente para los límites por IP | a validar | Confirmar el comportamiento de `X-Forwarded-For` en Vercel y la dirección que Railway entrega a la API |

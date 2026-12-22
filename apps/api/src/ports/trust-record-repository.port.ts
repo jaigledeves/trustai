@@ -1,6 +1,6 @@
 import type { Anchor } from "../domain/anchor.entity";
 import type { DigitalAsset } from "../domain/digital-asset.entity";
-import type { TrustRecord, TrustRecordState } from "../domain/trust-record.entity";
+import type { CertificationMode, TrustRecord, TrustRecordState } from "../domain/trust-record.entity";
 import type { TransactionHandle } from "./queue.port";
 
 export const TRUST_RECORD_REPOSITORY_PORT = Symbol("TrustRecordRepositoryPort");
@@ -45,6 +45,8 @@ export interface ConfirmToReadyFields {
   canonicalHash: string;
   /** ISO 8601 UTC instant — matches dtr-core's `TrustRecordV1.issuedAt`. */
   issuedAt: string;
+  /** dtr-3 only: the salt hashed into `canonicalHash`. */
+  enrichmentSalt?: string;
 }
 
 /**
@@ -56,6 +58,7 @@ export interface ConfirmToReadyFields {
 export interface TrustRecordListItem {
   id: string;
   state: TrustRecordState;
+  mode: CertificationMode;
   filename: string | null;
   aiClassification: string | null;
   createdAt: Date;

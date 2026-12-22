@@ -1,12 +1,15 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   ANCHOR_REGISTRY_DEPLOYMENTS,
-  DTR_SCHEMA_VERSION_V2,
+  DTR_SCHEMA_VERSION,
+  DTR_SCHEMA_VERSION_V3,
   PROOF_PACKAGE_FORMAT_V1,
-  ProofPackageV1Schema,
+  PROOF_PACKAGE_FORMAT_V2,
+  ProofPackageSchema,
   computeDtr2Hashes,
+  computeDtr3Hashes,
   parseAnyTrustRecord,
-  type ProofPackageV1,
+  type ProofPackage,
 } from "@trustai/dtr-core";
 import type { Anchor } from "../../domain/anchor.entity";
 import { TrustRecordState } from "../../domain/trust-record.entity";
@@ -17,7 +20,7 @@ import {
 import { buildStoredRecordCandidate } from "./stored-record-candidate";
 
 export type ProofPackageResult =
-  | { status: "ok"; proof: ProofPackageV1 }
+  | { status: "ok"; proof: ProofPackage }
   /** No record with this id. */
   | { status: "not_found" }
   /** dtr-1: verified by the server only (phase C decision, ADR-016). */
@@ -31,7 +34,7 @@ export type ProofPackageResult =
    */
   | { status: "unavailable" };
 
-type AnchorLocation = Pick<ProofPackageV1["anchor"], "chainId" | "contractAddress">;
+type AnchorLocation = Pick<ProofPackage["anchor"], "chainId" | "contractAddress">;
 
 /**
  * Public proof package (phase C, C3; ADR-016): the `ancrux-proof-1` JSON a
@@ -63,7 +66,7 @@ export class GetProofPackageUseCase {
       return { status: "not_found" };
     }
     const { trustRecord, anchor } = found;
-    if (trustRecord.schemaVersion !== DTR_SCHEMA_VERSION_V2) {
+    if (trustRecord.schemaVersion === DTR_SCHEMA_VERSION) {
       return { status: "legacy_record" };
     }
     if (trustRecord.state !== TrustRecordState.CERTIFIED || !anchor) {
@@ -71,10 +74,14 @@ export class GetProofPackageUseCase {
     }
 
     const parsed = parseAnyTrustRecord(buildStoredRecordCandidate(found));
-    if (!parsed.ok || parsed.record.schemaVersion !== DTR_SCHEMA_VERSION_V2) {
-      return this.refuse(trustRecord.id, "its stored columns no longer form a valid dtr-2 record");
+    if (!parsed.ok || parsed.record.schemaVersion === DTR_SCHEMA_VERSION) {
+      return this.refuse(trustRecord.id, "its stored columns no longer form a valid record");
     }
-    const hashes = await computeDtr2Hashes(parsed.record);
+    const record = parsed.record;
+    const hashes =
+      record.schemaVersion === DTR_SCHEMA_VERSION_V3
+        ? await computeDtr3Hashes(record)
+        : await computeDtr2Hashes(record);
     if (hashes.anchorHash !== trustRecord.canonicalHash) {
       return this.refuse(trustRecord.id, "it no longer matches its certified canonicalHash");
     }
@@ -84,12 +91,14 @@ export class GetProofPackageUseCase {
       return this.refuse(trustRecord.id, `its anchor network "${anchor.network}" has no known deployment`);
     }
 
-    const proof = ProofPackageV1Schema.safeParse({
-      format: PROOF_PACKAGE_FORMAT_V1,
+    const proof = ProofPackageSchema.safeParse({
+      format:
+        record.schemaVersion === DTR_SCHEMA_VERSION_V3 ? PROOF_PACKAGE_FORMAT_V2 : PROOF_PACKAGE_FORMAT_V1,
       trustRecordId: trustRecord.id,
       dtr: {
-        schemaVersion: DTR_SCHEMA_VERSION_V2,
-        issuedAt: parsed.record.issuedAt,
+        schemaVersion: record.schemaVersion,
+        ...(record.schemaVersion === DTR_SCHEMA_VERSION_V3 ? { mode: record.mode } : {}),
+        issuedAt: record.issuedAt,
         coreHash: hashes.coreHash,
         enrichmentHash: hashes.enrichmentHash,
         anchorHash: hashes.anchorHash,

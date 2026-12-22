@@ -7,6 +7,11 @@ export enum TrustRecordState {
   DISCARDED = "DISCARDED",
 }
 
+export const CERTIFICATION_MODES = ["full", "private"] as const;
+
+/** `private`: only the file hash was certified, with no copy and no AI analysis (ADR-017). */
+export type CertificationMode = (typeof CERTIFICATION_MODES)[number];
+
 export class InvalidTransitionError extends Error {
   constructor(from: TrustRecordState, to: TrustRecordState) {
     super(`Invalid TrustRecord state transition: ${from} -> ${to}`);
@@ -94,6 +99,9 @@ export class TrustRecord {
     public readonly anchorId: string | null,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
+    public readonly mode: CertificationMode = "full",
+    /** dtr-3 only, set at confirm time. Never leaves the server. */
+    public readonly enrichmentSalt: string | null = null,
   ) {}
 
   /** RF-025/INV-26: a record must not reach READY without provenance populated. */

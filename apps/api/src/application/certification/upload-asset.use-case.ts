@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { ANALYZE_DOCUMENT_QUEUE } from "./jobs/analyze-document.handler";
+import type { CertificationMode } from "../../domain/trust-record.entity";
 import {
   DIGITAL_ASSET_REPOSITORY_PORT,
   type DigitalAssetRepositoryPort,
@@ -20,6 +21,8 @@ export interface UploadAssetParams {
 export interface UploadAssetResult {
   assetId: string;
   trustRecordId: string;
+  /** Mode of the returned record: a duplicate keeps the one it was created with. */
+  mode: CertificationMode;
   duplicate: boolean;
 }
 
@@ -49,6 +52,7 @@ export class UploadAssetUseCase {
       return {
         assetId: existing.asset.id,
         trustRecordId: existing.trustRecordId,
+        mode: existing.mode,
         duplicate: true,
       };
     }
@@ -63,13 +67,14 @@ export class UploadAssetUseCase {
       contentType: "application/octet-stream",
     });
 
-    const { asset, trustRecordId } = await this.repository.createWithDraftRecord(
+    const { asset, trustRecordId, mode } = await this.repository.createWithDraftRecord(
       {
         sha256,
         mimeType: params.mimeType,
         sizeBytes: params.buffer.byteLength,
         filename: params.filename,
         storageRef: storageKey,
+        mode: "full",
         organizationId: params.organizationId,
         createdByUserId: params.createdByUserId,
       },
@@ -91,6 +96,6 @@ export class UploadAssetUseCase {
       },
     );
 
-    return { assetId: asset.id, trustRecordId, duplicate: false };
+    return { assetId: asset.id, trustRecordId, mode, duplicate: false };
   }
 }

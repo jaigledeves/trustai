@@ -103,8 +103,8 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       });
       expect(trustRecordRow?.state).toBe("DRAFT");
       expect(trustRecordRow?.assetId).toBe(response.body.assetId);
-      // ADR-015: new records are emitted as dtr-2.
-      expect(trustRecordRow?.schemaVersion).toBe("dtr-2");
+      // ADR-017: new records are emitted as dtr-3.
+      expect(trustRecordRow?.schemaVersion).toBe("dtr-3");
     });
 
     it("S-ASSET-2: non-PDF upload is rejected with 400", async () => {
@@ -203,6 +203,7 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       expect(secondRes.body).toEqual({
         assetId: firstRes.body.assetId,
         trustRecordId: firstRes.body.trustRecordId,
+        mode: "full",
         duplicate: true,
       });
 

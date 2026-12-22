@@ -1,4 +1,4 @@
-import { MAX_FILE_BYTES, type ChainReader } from "@trustai/dtr-core";
+import { MAX_FILE_BYTES, computeDtr3AnchorHash, type ChainReader } from "@trustai/dtr-core";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_API_URL, DEFAULT_RPC_URL } from "../src/args.js";
 import { MAX_PROOF_BYTES, runCli, type CliDeps } from "../src/run.js";
@@ -68,6 +68,20 @@ describe("runCli --proof (offline from Ancrux)", () => {
     expect(h.out()).toContain("blockNumber: 18734512");
     expect(h.fetch).not.toHaveBeenCalled();
     expect(h.createChainReader).toHaveBeenCalledWith(DEFAULT_RPC_URL);
+  });
+
+  it("keeps the block number of an ancrux-proof-2 package", async () => {
+    const v1 = await buildProof();
+    const { anchorHash: _previous, ...dtr } = { ...v1.dtr, schemaVersion: "dtr-3" as const, mode: "full" as const };
+    const proof = {
+      ...v1,
+      format: "ancrux-proof-2",
+      dtr: { ...dtr, anchorHash: await computeDtr3AnchorHash(dtr) },
+    };
+    const h = harness({ files: { "doc.pdf": PDF_BYTES, "proof.json": encode(proof) } });
+
+    expect(await runCli(["doc.pdf", "--proof", "proof.json"], h.deps)).toBe(0);
+    expect(h.out()).toContain("blockNumber: 18734512");
   });
 
   it("reports a hash the chain does not know as not verified, exit 1", async () => {

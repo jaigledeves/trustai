@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
-import { computeCanonicalHash, computeDtr2Hashes } from "@trustai/dtr-core";
+import { computeCanonicalHash, computeDtr2Hashes, computeDtr3Hashes } from "@trustai/dtr-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
 import { TrustRecord, TrustRecordState } from "../../domain/trust-record.entity";
@@ -10,7 +10,7 @@ import { ConfirmReviewUseCase } from "./confirm-review.use-case";
 function buildTrustRecord(overrides: Partial<TrustRecord> = {}): TrustRecord {
   const base = new TrustRecord(
     "trust-record-1",
-    "dtr-2", // schemaVersion — what the API emits for new records
+    "dtr-2", // schemaVersion — drafts created before dtr-3 emission
     "asset-1",
     "sha-placeholder",
     null, // canonicalHash
@@ -358,6 +358,85 @@ describe("ConfirmReviewUseCase", () => {
       await expect(
         useCase.confirm({ organizationId: "org-b", trustRecordId: "trust-record-1" }),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe("dtr-3 records", () => {
+    const confirm = () => useCase.confirm({ organizationId: "org-1", trustRecordId: "trust-record-1" });
+    const storedFields = () =>
+      (trustRecordRepository.confirmToReady as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as {
+        canonicalHash: string;
+        issuedAt: string;
+        enrichmentSalt?: string;
+      };
+    const useRecord = (overrides: Partial<TrustRecord>) => {
+      trustRecordRepository = buildTrustRecordRepository({
+        findByIdForOrganization: vi.fn().mockResolvedValue(buildTrustRecord(overrides)),
+      });
+      useCase = new ConfirmReviewUseCase(trustRecordRepository, digitalAssetRepository);
+    };
+    const core = { asset: { sha256: "a".repeat(64), mimeType: "application/pdf", sizeBytes: 2048 } };
+    const PRIVATE_DRAFT = {
+      schemaVersion: "dtr-3",
+      mode: "private",
+      aiSummary: null,
+      aiClassification: null,
+      aiLanguage: null,
+      aiProvider: null,
+      aiModel: null,
+      aiModelVersion: null,
+      aiPromptVersion: null,
+      aiTaxonomyVersion: null,
+      aiAnalyzedAt: null,
+    } as const;
+
+    it("confirms a private record without any analysis, with a stored random salt", async () => {
+      useRecord(PRIVATE_DRAFT);
+      const result = await confirm();
+      const { enrichmentSalt, issuedAt, canonicalHash } = storedFields();
+
+      expect(enrichmentSalt).toMatch(/^[0-9a-f]{64}$/);
+      expect(canonicalHash).toBe(result.canonicalHash);
+      const expected = await computeDtr3Hashes({
+        schemaVersion: "dtr-3",
+        mode: "private",
+        issuedAt,
+        core,
+        enrichment: { salt: enrichmentSalt! },
+      });
+      expect(canonicalHash).toBe(expected.anchorHash);
+
+      useRecord(PRIVATE_DRAFT);
+      await confirm();
+      expect(storedFields().enrichmentSalt).not.toBe(enrichmentSalt);
+    });
+
+    it("salts a full record and still requires its analysis", async () => {
+      useRecord({ schemaVersion: "dtr-3" });
+      await confirm();
+      expect(storedFields().enrichmentSalt).toMatch(/^[0-9a-f]{64}$/);
+
+      useRecord({ schemaVersion: "dtr-3", aiSummary: null });
+      await expect(confirm()).rejects.toBeInstanceOf(ConflictException);
+      expect(trustRecordRepository.confirmToReady).not.toHaveBeenCalled();
+    });
+
+    it("does not salt a dtr-2 draft", async () => {
+      await confirm();
+      expect(storedFields()).not.toHaveProperty("enrichmentSalt");
+    });
+
+    it("rejects analysis edits on a private draft", async () => {
+      useRecord(PRIVATE_DRAFT);
+      await expect(
+        useCase.reviewEdit({
+          organizationId: "org-1",
+          trustRecordId: "trust-record-1",
+          reviewedByUserId: "user-1",
+          summary: "Invented.",
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(trustRecordRepository.updateReviewFields).not.toHaveBeenCalled();
     });
   });
 });

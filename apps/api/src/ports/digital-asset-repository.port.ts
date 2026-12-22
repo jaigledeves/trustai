@@ -1,4 +1,5 @@
 import type { DigitalAsset } from "../domain/digital-asset.entity";
+import type { CertificationMode } from "../domain/trust-record.entity";
 import type { TransactionHandle } from "./queue.port";
 
 export const DIGITAL_ASSET_REPOSITORY_PORT = Symbol("DigitalAssetRepositoryPort");
@@ -6,6 +7,7 @@ export const DIGITAL_ASSET_REPOSITORY_PORT = Symbol("DigitalAssetRepositoryPort"
 export interface AssetWithDraftRecord {
   asset: DigitalAsset;
   trustRecordId: string;
+  mode: CertificationMode;
 }
 
 export interface DigitalAssetRepositoryPort {
@@ -53,7 +55,8 @@ export interface DigitalAssetRepositoryPort {
       mimeType: string;
       sizeBytes: number;
       filename: string | null;
-      storageRef: string;
+      storageRef: string | null;
+      mode: CertificationMode;
       organizationId: string;
       createdByUserId: string;
     },

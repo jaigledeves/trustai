@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
+import type { RegisterPrivateAssetUseCase } from "../../application/certification/register-private-asset.use-case";
 import type { UploadAssetUseCase } from "../../application/certification/upload-asset.use-case";
 import type { DigitalAssetRepositoryPort } from "../../ports/digital-asset-repository.port";
 import { AssetsController } from "./assets.controller";
@@ -8,11 +9,13 @@ const user = { sub: "user-1", organizationId: "org-1", email: "a@b.c" } as never
 
 function buildController() {
   const execute = vi.fn(async () => ({ duplicate: false, assetId: "a-1", trustRecordId: "tr-1" }));
+  const registerPrivate = vi.fn(async () => ({ duplicate: false }));
   const controller = new AssetsController(
     { execute } as unknown as UploadAssetUseCase,
+    { execute: registerPrivate } as unknown as RegisterPrivateAssetUseCase,
     {} as DigitalAssetRepositoryPort,
   );
-  return { controller, execute };
+  return { controller, execute, registerPrivate };
 }
 
 function buildFile(buffer: Buffer, mimetype = "application/pdf"): Express.Multer.File {
@@ -46,5 +49,20 @@ describe("AssetsController.upload", () => {
     expect(execute).toHaveBeenCalledWith(
       expect.objectContaining({ mimeType: "application/pdf", organizationId: "org-1" }),
     );
+  });
+});
+
+describe("AssetsController.registerPrivate", () => {
+  it("takes the organization and the user from the token", async () => {
+    const { controller, registerPrivate } = buildController();
+    const body = { sha256: "a".repeat(64), mimeType: "application/pdf", sizeBytes: 10 };
+
+    await controller.registerPrivate(body, { user });
+
+    expect(registerPrivate).toHaveBeenCalledWith({
+      ...body,
+      organizationId: "org-1",
+      createdByUserId: "user-1",
+    });
   });
 });

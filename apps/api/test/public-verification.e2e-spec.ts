@@ -386,7 +386,7 @@ describe.skipIf(!dbAvailable || !storageAvailable || !anvilAvailable || !artifac
       expect(attempts.some((a) => a.type === "FULL" && a.verdict === "PENDING_ANCHOR")).toBe(true);
     }, 30_000);
 
-    it("S-PV-PROOF: proof package of a certified dtr-2 record verifies against the file and the chain (C3)", async () => {
+    it("S-PV-PROOF: proof package of a certified dtr-3 record verifies against the file and the chain (C3)", async () => {
       const pdfBytes = buildMinimalPdf("BT /F1 24 Tf 50 100 Td (PV-PROOF) Tj ET");
       const trustRecordId = await certifyNewRecord("pv-proof", pdfBytes);
 
@@ -436,6 +436,58 @@ describe.skipIf(!dbAvailable || !storageAvailable || !anvilAvailable || !artifac
         .send();
       expect(unknownRes.status).toBe(404);
     }, 30_000);
+
+    it("S-PV-PRIVATE: a private record is certified and verified without the server receiving the file (ADR-017)", async () => {
+      const pdfBytes = buildMinimalPdf(`BT /F1 24 Tf 50 100 Td (PV-PRIVATE-${Date.now()}) Tj ET`);
+      const body = { sha256: await sha256Hex(pdfBytes), mimeType: "application/pdf", sizeBytes: pdfBytes.length };
+      const user = await createAuthenticatedUser("pv-private");
+      const post = (path: string, payload?: object) =>
+        request(app.getHttpServer()).post(path).set("Authorization", `Bearer ${user.accessToken}`).send(payload);
+
+      expect((await request(app.getHttpServer()).post("/assets/private").send(body)).status).toBe(401);
+      expect((await post("/assets/private", { ...body, sha256: "nope" })).status).toBe(400);
+
+      const created = await post("/assets/private", { ...body, filename: "secret.pdf" });
+      expect(created.status).toBe(201);
+      expect(created.body).toMatchObject({ mode: "private", duplicate: false });
+      const { trustRecordId, assetId } = created.body as { trustRecordId: string; assetId: string };
+      await expect(prisma.digitalAsset.findUniqueOrThrow({ where: { id: assetId } })).resolves.toMatchObject({
+        storageRef: null,
+        filename: null,
+      });
+
+      // Uploading the same file later returns the private record; no copy is stored.
+      const uploaded = await request(app.getHttpServer())
+        .post("/assets")
+        .set("Authorization", `Bearer ${user.accessToken}`)
+        .attach("file", pdfBytes, { filename: "secret.pdf", contentType: "application/pdf" });
+      expect(uploaded.body).toMatchObject({ trustRecordId, mode: "private", duplicate: true });
+
+      expect((await post(`/trust-records/${trustRecordId}/confirm`)).status).toBe(201);
+      expect((await post(`/trust-records/${trustRecordId}/anchor`)).status).toBe(201);
+      await waitForAnchorTxSubmitted(user.accessToken, trustRecordId);
+      await mineExtraBlock();
+      const detail = await waitForState(user.accessToken, trustRecordId, "CERTIFIED", 30_000);
+      expect(detail).toMatchObject({ mode: "private", aiSummary: null, analysisFailureReason: null });
+      expect(detail).not.toHaveProperty("enrichmentSalt");
+
+      const byId = await request(app.getHttpServer()).get(`/public/verify/${trustRecordId}`).send();
+      expect(byId.body).toMatchObject({ verdict: "VALID", mode: "private", chainAnchor: { anchored: true } });
+
+      const byUpload = await request(app.getHttpServer())
+        .post(`/public/verify/${trustRecordId}`)
+        .attach("file", pdfBytes, { filename: "secret.pdf", contentType: "application/pdf" });
+      expect(byUpload.status).toBe(409);
+      expect(byUpload.body.reason).toBe("private_record");
+
+      const proof = await request(app.getHttpServer()).get(`/public/verify/${trustRecordId}/proof`).send();
+      expect(proof.body).toMatchObject({ format: "ancrux-proof-2", dtr: { mode: "private" } });
+      const stored = await prisma.trustRecord.findUniqueOrThrow({ where: { id: trustRecordId } });
+      expect(stored.enrichmentSalt).toMatch(/^[0-9a-f]{64}$/);
+      expect(proof.text).not.toContain(stored.enrichmentSalt);
+      const check = await verifyProofPackageAgainstFile(proof.body, body);
+      expect(check).toMatchObject({ status: "verified", anchorHash: stored.canonicalHash });
+    }, 60_000);
 
     it("S-PV-4: unknown id -> GET 404, POST 200 INVALID_RECORD, no attempt rows persisted", async () => {
       const unknownId = "00000000-0000-0000-0000-000000000000";
@@ -520,7 +572,7 @@ describe.skipIf(!dbAvailable || !storageAvailable || !anvilAvailable || !artifac
         // scope here; what's under test is whether the ALGORITHM + ON-CHAIN
         // STATE are independently reproducible, not the transport). Rebuilds
         // the candidate with dtr-core's OWN exported `buildTrustRecordCandidate`
-        // (dtr-2 for new records) and calls `verifyAssetAgainstRecord`/`sha256Hex` — the exact same public
+        // (dtr-3 for new records) and calls `verifyAssetAgainstRecord`/`sha256Hex` — the exact same public
         // functions any third-party verifier (or the CLI in
         // smart-contracts/README.md) would call — never TrustAI's own
         // `VerifyDocumentUseCase` code.
@@ -528,9 +580,11 @@ describe.skipIf(!dbAvailable || !storageAvailable || !anvilAvailable || !artifac
           where: { id: trustRecordId },
           include: { asset: true },
         });
-        expect(dbRecord.schemaVersion).toBe("dtr-2");
+        expect(dbRecord.schemaVersion).toBe("dtr-3");
         const independentCandidate = buildTrustRecordCandidate(dbRecord.schemaVersion, {
           issuedAt: dbRecord.issuedAt!.toISOString(),
+          mode: "full",
+          enrichmentSalt: dbRecord.enrichmentSalt,
           asset: {
             sha256: dbRecord.asset.sha256,
             mimeType: dbRecord.asset.mimeType,

@@ -125,7 +125,7 @@ export class TrustRecordsController {
     const anchor = record.anchorId ? await this.anchorRepository.findById(record.anchorId) : null;
 
     let analysisFailureReason: string | null = null;
-    if (!record.aiSummary) {
+    if (record.mode === "full" && !record.aiSummary) {
       const latestJob = await this.queue.findLatestJobByTrustRecordId(
         ANALYZE_DOCUMENT_QUEUE,
         record.id,
@@ -140,6 +140,7 @@ export class TrustRecordsController {
       id: record.id,
       assetId: record.assetId,
       state: record.state,
+      mode: record.mode,
       canonicalHash: record.canonicalHash,
       versionNumber: record.versionNumber,
       aiSummary: record.aiSummary,

@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { computeCanonicalHash, computeDtr2Hashes, sha256Hex } from "@trustai/dtr-core";
+import { computeCanonicalHash, computeDtr2Hashes, computeDtr3Hashes, sha256Hex } from "@trustai/dtr-core";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Anchor, AnchorStatus } from "../../domain/anchor.entity";
 import { AssetStatus, DigitalAsset } from "../../domain/digital-asset.entity";
@@ -746,6 +746,65 @@ describe("VerifyDocumentUseCase", () => {
       expect(result.disclaimer).toBe(EIDAS_DISCLAIMER);
       expect(result.explanation).toEqual(expect.any(String));
       expect(result.explanation.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("dtr-3 records", () => {
+    const SALT = "0123456789abcdef".repeat(4);
+    const core = () => ({
+      asset: { sha256: MATCHING_SHA256, mimeType: "application/pdf", sizeBytes: MATCHING_BYTES.length },
+    });
+    const use = (record: Partial<TrustRecord>) => {
+      trustRecordRepository = buildTrustRecordRepository({
+        findByIdWithAssetAndAnchor: vi.fn().mockResolvedValue(
+          buildFound({
+            trustRecord: buildTrustRecord({ schemaVersion: "dtr-3", enrichmentSalt: SALT, ...record }),
+          }),
+        ),
+      });
+      useCase = new VerifyDocumentUseCase(trustRecordRepository, anchorPort, verificationAttemptRepository);
+    };
+    const upload = () =>
+      useCase.verifyByUpload({ trustRecordId: "trust-record-1", fileBytes: MATCHING_BYTES, channel: "URL" });
+
+    it("verifies a full record by upload with its stored salt", async () => {
+      const { anchorHash } = await computeDtr3Hashes({
+        schemaVersion: "dtr-3",
+        mode: "full",
+        issuedAt: ISSUED_AT,
+        core: core(),
+        enrichment: {
+          salt: SALT,
+          asset: { filename: "contract.pdf" },
+          analysis: DTR2_ANALYSIS,
+          provenance: DTR2_PROVENANCE,
+        },
+      });
+      use({ canonicalHash: anchorHash });
+      await expect(upload()).resolves.toMatchObject({ verdict: "VALID", mode: "full" });
+
+      use({ canonicalHash: anchorHash, enrichmentSalt: "f".repeat(64) });
+      await expect(upload()).resolves.toMatchObject({ verdict: "INVALID_RECORD" });
+    });
+
+    it("refuses an upload for a private record and logs no attempt", async () => {
+      use({ mode: "private" });
+
+      await expect(upload()).rejects.toMatchObject({ status: 409, response: { reason: "private_record" } });
+      expect(anchorPort.isAnchored).not.toHaveBeenCalled();
+      expect(verificationAttemptRepository.record).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [TrustRecordState.CERTIFIED, "VALID"],
+      [TrustRecordState.ANCHORING, "PENDING_ANCHOR"],
+    ])("reports the private mode of a %s record by id, without claiming an analysis", async (state, verdict) => {
+      use({ mode: "private", state });
+
+      const result = await useCase.verifyByHash({ trustRecordId: "trust-record-1", channel: "URL" });
+
+      expect(result).toMatchObject({ verdict, mode: "private", analysis: null });
+      expect(result.explanation).not.toMatch(/AI analysis|This document's content matches/);
     });
   });
 });

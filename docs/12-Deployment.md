@@ -29,6 +29,10 @@ serverless.
   (`prisma db push --skip-generate`; el client ya se generó en el build).
   En la fase C (C1) añade a `anchors` las columnas opcionales `chainId`,
   `blockNumber` y `contractAddress`; las filas existentes siguen siendo válidas.
+  El modo privado (ADR-017) hace opcional `digital_assets.storageRef` y añade a
+  `trust_records` las columnas `mode` (por defecto `FULL`) y `enrichmentSalt`.
+  Es un cambio aditivo. Si se vuelve a una versión anterior de la API, no
+  ejecute su `db:deploy` mientras existan registros `dtr-3`: eliminaría la sal.
 - **Postgres**: servicio Railway Postgres; referenciar su `DATABASE_URL` en la API.
 
 ### Variables de entorno (API)

@@ -1,9 +1,12 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
-/** Swagger shape of the `ancrux-proof-1` package; dtr-core's `ProofPackageV1Schema` is the source of truth (ADR-016). */
+/** Swagger shape of the `ancrux-proof-1` and `ancrux-proof-2` packages; dtr-core's `ProofPackageSchema` is the source of truth (ADR-016, ADR-017). */
 export class ProofPackageDtrDto {
-  @ApiProperty({ enum: ["dtr-2"] })
-  schemaVersion!: "dtr-2";
+  @ApiProperty({ enum: ["dtr-2", "dtr-3"] })
+  schemaVersion!: "dtr-2" | "dtr-3";
+
+  @ApiPropertyOptional({ enum: ["full", "private"], description: "dtr-3 only: the anchored certification mode." })
+  mode?: "full" | "private";
 
   @ApiProperty({ description: "ISO 8601 UTC instant the record was issued at." })
   issuedAt!: string;
@@ -11,10 +14,10 @@ export class ProofPackageDtrDto {
   @ApiProperty({ description: "sha256(JCS(core)), recomputable from the file alone." })
   coreHash!: string;
 
-  @ApiProperty({ description: "sha256(JCS(enrichment)): commits to the AI analysis without revealing it." })
+  @ApiProperty({ description: "sha256(JCS(enrichment)): commits to the enrichment (AI analysis, if any) without revealing it." })
   enrichmentHash!: string;
 
-  @ApiProperty({ description: "sha256(JCS({schemaVersion, issuedAt, coreHash, enrichmentHash})), the anchored value." })
+  @ApiProperty({ description: "sha256(JCS({schemaVersion, mode (dtr-3), issuedAt, coreHash, enrichmentHash})), the anchored value." })
   anchorHash!: string;
 }
 
@@ -47,8 +50,8 @@ export class ProofPackageAnchorDto {
 }
 
 export class ProofPackageResponseDto {
-  @ApiProperty({ enum: ["ancrux-proof-1"] })
-  format!: "ancrux-proof-1";
+  @ApiProperty({ enum: ["ancrux-proof-1", "ancrux-proof-2"] })
+  format!: "ancrux-proof-1" | "ancrux-proof-2";
 
   @ApiProperty()
   trustRecordId!: string;

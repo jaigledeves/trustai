@@ -19,7 +19,7 @@
 ## Tasks
 
 - [x] T1 (S3, S4): `dtr-3` and `ancrux-proof-2` in `dtr-core`, ADR-017. Inline. RED 18 failed, GREEN 143 passed. Commit `1910221`. S3 is complete once T2 emits the format.
-- [ ] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract.
+- [x] T2 (S1, S3, S5, S9): API route, migration, `dtr-3` emission in both modes, proof package. Inline. High risk: migration and public contract. RED 13 failed, GREEN 383 passed; e2e in three groups, only S-DTR-18 fails and it also fails on main.
 - [ ] T3 (S1, S6, S7, S8, S9, S10): web flow. Inline.
 - [ ] T4 (S4, S7, S8): CLI output and documentation. Inline.
 
@@ -27,3 +27,7 @@
 
 - L1 (2026-12-22), user on "¿Preparo esa propuesta?": "adelante". After the proposal and "¿Vamos con la huella simple?": "ok".
 - Assumption: the random value is created by the server when the record is confirmed; it is stored, and never published in the proof package.
+- 2026-12-22, user on "¿Mergeo el #59 y sigo?": "dale". PR #59 merged; T2 on `feat/private-proof-api`.
+- T2 decisions: `POST /assets/private`; an upload to verify a private record gets 409 `private_record`; a duplicate returns the existing record with its own mode; drafts created before this change keep their version.
+- T2 fixed a CLI regression early (T4 scope): it dropped the block number of `ancrux-proof-2` packages.
+- Open for T3: a private record has no file name, so the list and the filename search show nothing for it.
