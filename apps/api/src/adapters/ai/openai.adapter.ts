@@ -10,6 +10,14 @@ import type { AiAnalysisPort, AiAnalysisRawResult } from "../../ports/ai-analysi
 const DEFAULT_MODEL = "gpt-5.4-nano";
 const PROMPT_VERSION = "v2";
 
+/**
+ * The SDK waits 10 minutes and retries twice by default, longer than the 300 s
+ * of the analyze-document job: pg-boss would start a second, paid analysis
+ * while the first one was still waiting. pg-boss already retries the job.
+ */
+const REQUEST_TIMEOUT_MS = 60_000;
+const MAX_RETRIES = 1;
+
 function buildSystemPrompt(tag: string): string {
   return [
     "Analizas el texto extraído de un documento para una plataforma de certificación legal y empresarial.",
@@ -106,7 +114,11 @@ export class OpenAiAnalysisAdapter implements AiAnalysisPort {
     if (!config.apiKey) {
       throw new MissingOpenAiApiKeyError();
     }
-    this.client = new OpenAI({ apiKey: config.apiKey });
+    this.client = new OpenAI({
+      apiKey: config.apiKey,
+      timeout: REQUEST_TIMEOUT_MS,
+      maxRetries: MAX_RETRIES,
+    });
     this.model = config.model ?? DEFAULT_MODEL;
   }
 

@@ -13,7 +13,23 @@ export class NoTextLayerError extends Error {
   }
 }
 
+/**
+ * The document needed more time or memory than one analysis may use. The web
+ * recognizes the message (`localizeFailureReason`), so keep both in step.
+ */
+export class TextExtractionLimitError extends Error {
+  constructor(limit: "time" | "memory") {
+    super(`PDF is too complex to extract its text (${limit} limit exceeded)`);
+    this.name = "TextExtractionLimitError";
+  }
+}
+
 export interface TextExtractionPort {
-  /** @throws {NoTextLayerError} when the PDF has no extractable text. */
+  /**
+   * Returns the text of the document, or only its beginning when it is long.
+   *
+   * @throws {NoTextLayerError} when the PDF has no extractable text.
+   * @throws {TextExtractionLimitError} when it needs too much time or memory.
+   */
   extractText(pdfBytes: Buffer): Promise<string>;
 }

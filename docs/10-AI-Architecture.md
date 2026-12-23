@@ -49,6 +49,24 @@ puerto `AiAnalysisPort` con dos adaptadores (ADR-004).
 Regla: si la extracción directa produce texto razonable (heurística de
 densidad), NO se paga visión. El coste manda (04 §1.1).
 
+**Límites implementados** (`apps/api/src/adapters/extraction/unpdf.adapter.ts`).
+El PDF es un archivo no confiable, así que se lee en un hilo aparte, sin acceso
+a las variables de entorno:
+
+| Límite | Valor | Al superarlo |
+|---|---|---|
+| Páginas | 100 | Se analiza solo el comienzo |
+| Caracteres | 200 000 | Se analiza solo el comienzo |
+| Tiempo | 30 s | Se detiene el hilo y falla el análisis |
+| Memoria JavaScript del hilo | 256 MB | Se detiene el hilo y falla el análisis |
+| Crecimiento de memoria del proceso | 384 MB | Se detiene el hilo y falla el análisis |
+
+La pantalla de revisión avisa de que la IA solo lee el comienzo de un documento
+largo. La certificación cubre siempre el archivo completo. El límite de memoria
+del proceso es aproximado: se mide cada 50 ms e incluye el resto de la API. Un
+análisis detenido se reintenta como cualquier otro fallo del trabajo. El chunking del
+diagrama no está implementado.
+
 ### 2. Análisis LLM (una sola llamada, salida estructurada)
 
 Una única llamada por documento produce las tres salidas (resumen,
@@ -79,6 +97,9 @@ comunicación, certificado, otro. La taxonomía es versionada
 
 Parámetros: `temperature: 0`, structured outputs nativos del proveedor
 (JSON schema), límite de tokens de salida.
+
+Tiempo de espera del adaptador de OpenAI: 60 s por intento y un reintento, por
+debajo de los 300 s que dura el trabajo `analyze-document`.
 
 ### 3. Validación y reintento
 

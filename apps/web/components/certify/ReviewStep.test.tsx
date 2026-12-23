@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { server } from "../../test/msw/server";
 import { useTrustRecord } from "../../lib/api/hooks/useTrustRecord";
 import type { TrustRecordDetail } from "../../lib/api/types";
+import { certifyDictionary } from "../../dictionaries/es/certify";
 import { ReviewStep } from "./ReviewStep";
 
 /**
@@ -84,6 +85,26 @@ describe("ReviewStep (spec: AI Analysis Display + Review Edit)", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/no extractable text layer/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Resumen")).not.toBeInTheDocument();
+  });
+
+  it.each(["time", "memory"])("explains a document over the %s limit and offers a way out", (limit) => {
+    renderWithQueryClient(
+      <ReviewStep
+        id="tr-1"
+        record={buildRecord({
+          aiSummary: null,
+          analysisFailureReason: `PDF is too complex to extract its text (${limit} limit exceeded)`,
+        })}
+      />,
+    );
+
+    expect(screen.getByText(certifyDictionary.analysisError.tooComplex)).toBeInTheDocument();
+  });
+
+  it("says that the AI reads only the beginning of a long document", () => {
+    renderWithQueryClient(<ReviewStep id="tr-1" record={buildRecord({ aiSummary: "Resumen" })} />);
+
+    expect(screen.getByText(certifyDictionary.review.longDocumentNote)).toBeInTheDocument();
   });
 
   it("localizes the 'returned no content' known API failure to the dedicated Spanish message", () => {
