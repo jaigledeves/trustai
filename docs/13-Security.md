@@ -344,7 +344,9 @@ CORS y Cabeceras de seguridad).
   secreto coincide con `TRUSTED_PROXY_SECRET`. La verificación pública va
   directa del navegador a la API: en Railway se usa `X-Real-IP`, que su borde
   sobrescribe. Railway lo describe como comportamiento actual, sin garantía a
-  futuro. En los demás casos se usa la IP de conexión
+  futuro. Los pedidos por su red privada o por un proxy TCP no pasan por ese
+  borde y podrían falsificar la cabecera: no se debe exponer la API por esas
+  vías a terceros. En los demás casos se usa la IP de conexión
   (`apps/api/src/modules/throttling/client-ip.ts`).
 - **CORS:** lista de orígenes permitidos desde `CORS_ORIGINS`; el comodín
   `*` se ignora (`apps/api/src/cors-origins.ts`, `apps/api/src/main.ts`).
