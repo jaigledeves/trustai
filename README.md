@@ -153,7 +153,7 @@ pnpm --filter @trustai/web dev
 ### Pruebas
 
 ```bash
-pnpm -r test          # 1108 pruebas automatizadas (dtr-core 143 + utils 11 + verify-cli 46 + api 429 + web 479)
+pnpm -r test          # 1109 pruebas automatizadas (dtr-core 143 + utils 11 + verify-cli 46 + api 429 + web 480)
 pnpm -r typecheck
 ```
 

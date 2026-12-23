@@ -185,7 +185,7 @@ test.describe("Public verify (register -> certify -> confirm -> unauthenticated 
     const publicPage = await publicContext.newPage();
     try {
       await publicPage.goto(`/verify/${trustRecordId}`);
-      await expect(publicPage.getByText("Válido").first()).toBeVisible();
+      await expect(publicPage.getByRole("heading", { name: "Registro confirmado" })).toBeVisible();
 
       await publicPage
         .getByLabel("Elige el archivo a verificar")

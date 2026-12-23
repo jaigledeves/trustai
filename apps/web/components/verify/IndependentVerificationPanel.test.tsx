@@ -147,7 +147,7 @@ describe("IndependentVerificationPanel", () => {
     for (const text of Object.values(t.modes)) expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 
-  it("keeps the red alert when a check gave a negative answer", async () => {
+  it("says outright that the file is not the certified one", async () => {
     runMock.mockResolvedValueOnce({
       outcome: "failed",
       steps: [
@@ -163,10 +163,32 @@ describe("IndependentVerificationPanel", () => {
 
     await pickAndRun();
 
+    expect(
+      await screen.findByRole("alert", { name: "Este archivo no es el certificado" }),
+    ).toHaveTextContent("puede ser otro documento o una versión modificada");
+    expect(screen.queryByText(t.outcomes.failed.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(t.outcomes.incomplete.title)).not.toBeInTheDocument();
+  });
+
+  it("keeps the general red alert when the file matches but another check fails", async () => {
+    runMock.mockResolvedValueOnce({
+      outcome: "failed",
+      steps: [
+        { id: "file", status: "ok", code: "file_pdf", facts: [] },
+        { id: "proof", status: "ok", code: "proof_ok", facts: [] },
+        { id: "coreHash", status: "ok", code: "core_match", facts: [] },
+        { id: "anchorHash", status: "ok", code: "anchor_hash_match", facts: [] },
+        { id: "network", status: "ok", code: "network_match", facts: [] },
+        { id: "contract", status: "ok", code: "contract_known", facts: [] },
+        { id: "anchored", status: "failed", code: "not_anchored", facts: [] },
+      ],
+    });
+
+    await pickAndRun();
+
     expect(await screen.findByRole("alert", { name: t.outcomes.failed.title })).toHaveTextContent(
       t.outcomes.failed.message,
     );
-    expect(screen.queryByText(t.outcomes.incomplete.title)).not.toBeInTheDocument();
   });
 
   it("shows a check that could not finish as incomplete, not as a rejected document", async () => {

@@ -31,10 +31,18 @@ interface IndependentVerificationPanelProps {
 const t = verifyDictionary.independent;
 
 /**
- * What the banner says. `incomplete` splits off the `failed` runs that an
- * interruption stopped, so a network problem never reads as a bad document.
+ * What the banner says. Two kinds of `failed` run get their own banner:
+ * `incomplete` when an interruption stopped it, so a network problem never
+ * reads as a bad document, and `different_file` when the file is known not to
+ * be the certified one, so the visitor does not have to look for the reason.
  */
-type BannerOutcome = VerificationOutcome | "incomplete";
+type BannerOutcome = VerificationOutcome | "incomplete" | "different_file";
+
+function bannerFor({ outcome, steps }: IndependentVerificationResult): BannerOutcome {
+  if (outcome !== "failed") return outcome;
+  if (couldNotFinish(steps)) return "incomplete";
+  return summarizeSteps(steps).sameFile === "no" ? "different_file" : "failed";
+}
 
 /** Outcome -> the shared verdict severity tokens (ADR-014). */
 const OUTCOME_SEVERITY: Record<BannerOutcome, VerdictSeverity> = {
@@ -42,6 +50,7 @@ const OUTCOME_SEVERITY: Record<BannerOutcome, VerdictSeverity> = {
   verified: "success",
   legacy: "pending",
   unavailable: "pending",
+  different_file: "error",
   failed: "error",
   not_found: "error",
 };
@@ -155,8 +164,7 @@ export function IndependentVerificationPanel({ id }: IndependentVerificationPane
 
 function VerificationReport({ result }: { result: IndependentVerificationResult }) {
   const titleId = useId();
-  const banner: BannerOutcome =
-    result.outcome === "failed" && couldNotFinish(result.steps) ? "incomplete" : result.outcome;
+  const banner = bannerFor(result);
   const copy = t.outcomes[banner];
   const { role, className, Icon } = VERDICT_SEVERITY_STYLES[OUTCOME_SEVERITY[banner]];
   // The other outcomes compared nothing, so there are no answers to give.
