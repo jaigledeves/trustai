@@ -6,7 +6,7 @@ import {
 } from "../../application/certification/jobs/analyze-document.handler";
 import type { AnchorDtrHandler } from "../../application/certification/jobs/anchor-dtr.handler";
 import type { ConfirmAnchorHandler } from "../../application/certification/jobs/confirm-anchor.handler";
-import { TextExtractionLimitError } from "../../ports/text-extraction.port";
+import { NoTextLayerError, TextExtractionLimitError } from "../../ports/text-extraction.port";
 import { JobRegistrationService } from "./job-registration.service";
 import type { PgBossService } from "./pgboss.service";
 
@@ -42,8 +42,10 @@ describe("JobRegistrationService analyze-document worker", () => {
     expect(handle).toHaveBeenCalledWith(payload);
   });
 
-  it("ends the job without retries when the document exceeds the extraction limits", async () => {
-    const error = new TextExtractionLimitError("memory");
+  it.each([
+    ["exceeds the extraction limits", new TextExtractionLimitError("memory")],
+    ["has no text layer", new NoTextLayerError()],
+  ])("ends the job without retries when the document %s", async (_case, error) => {
     handle.mockRejectedValue(error);
 
     expect(await run([job])).toEqual([{ id: "job-1", status: "deadletter", output: error }]);

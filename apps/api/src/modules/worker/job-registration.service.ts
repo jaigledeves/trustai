@@ -11,7 +11,7 @@ import {
   CONFIRM_ANCHOR_QUEUE,
   ConfirmAnchorHandler,
 } from "../../application/certification/jobs/confirm-anchor.handler";
-import { TextExtractionLimitError } from "../../ports/text-extraction.port";
+import { NoTextLayerError, TextExtractionLimitError } from "../../ports/text-extraction.port";
 import { PgBossService } from "./pgboss.service";
 
 /**
@@ -50,9 +50,9 @@ export class JobRegistrationService implements OnModuleInit {
           job.data as Parameters<AnalyzeDocumentHandler["handle"]>[0],
         );
       } catch (error) {
-        if (error instanceof TextExtractionLimitError) {
-          // The same file would very likely exceed the limits again, at full
-          // cost each time. "deadletter" fails the job without retries.
+        if (error instanceof NoTextLayerError || error instanceof TextExtractionLimitError) {
+          // The cause is the file itself, so a retry would very likely fail
+          // again at full cost. "deadletter" fails the job without retries.
           return [{ id: job.id, status: "deadletter", output: error }];
         }
         throw error;

@@ -55,6 +55,11 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
     let prisma: PrismaService;
     const sentEmails = new Map<string, string>();
 
+    const findAnalysisJobs = (trustRecordId: string) =>
+      prisma.$queryRaw`
+        SELECT state::text, retry_count FROM pgboss.job
+        WHERE name = 'analyze-document' AND data->>'trustRecordId' = ${trustRecordId}`;
+
     function uniqueEmail(label: string): string {
       return `${label}-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
     }
@@ -395,6 +400,8 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       }
 
       expect(reason).toContain("no extractable text layer");
+      // A scanned PDF never gains text, so its analysis is not retried.
+      expect(await findAnalysisJobs(trustRecordId)).toEqual([{ state: "failed", retry_count: 0 }]);
 
       const record = await prisma.trustRecord.findUnique({ where: { id: trustRecordId } });
       expect(record?.state).toBe("DRAFT");
@@ -422,10 +429,7 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
         { timeout: 20_000, interval: 250 },
       );
 
-      const jobs = await prisma.$queryRaw`
-        SELECT state::text, retry_count FROM pgboss.job
-        WHERE name = 'analyze-document' AND data->>'trustRecordId' = ${trustRecordId}`;
-      expect(jobs).toEqual([{ state: "failed", retry_count: 0 }]);
+      expect(await findAnalysisJobs(trustRecordId)).toEqual([{ state: "failed", retry_count: 0 }]);
     });
 
     it("S-DTR-9: GET list is org-scoped (RNF-004) — org A never sees org B's records", async () => {
