@@ -43,7 +43,7 @@ serverless.
 | `PORT` | sí | La inyecta Railway; `main.ts` la lee (default 3000). |
 | `CORS_ORIGINS` | sí (prod) | Orígenes permitidos, separados por coma (p. ej. `https://ancrux.vercel.app`). Sin valor solo se permite `http://localhost:3100` y la API lo avisa en el log al arrancar; el comodín `*` se ignora y la barra final se elimina. Lo necesita la verificación pública, que llama a la API desde el navegador. |
 | `DATABASE_URL` | sí | Referencia al Postgres de Railway. |
-| `TRUSTED_PROXY_SECRET` | sí (prod, secreto) | Cadena larga aleatoria, con el mismo valor en Railway y en Vercel. La API solo confía en la IP de cliente reenviada por el web (`x-client-ip`) para el rate limiting cuando el secreto coincide; si no, usa la IP de conexión, que para el tráfico del web es la de salida de Vercel y la comparten todos los usuarios. Si falta, la API lo avisa en el log al arrancar. |
+| `TRUSTED_PROXY_SECRET` | sí (prod, secreto) | Cadena larga aleatoria, con el mismo valor en Railway y en Vercel. La API solo confía en la IP de cliente reenviada por el web (`x-client-ip`) para el rate limiting cuando el secreto coincide; si no, usa la IP que ve Railway (`X-Real-IP`), que para el tráfico del web es la de salida de Vercel y la comparten todos los usuarios. Si falta, la API lo avisa en el log al arrancar. |
 | `PGBOSS_SCHEMA` | no | Schema de pg-boss (default interno). |
 | `JWT_SECRET` | sí (secreto) | Cadena larga aleatoria. Sin valor por defecto: la API no arranca si falta o si conserva el placeholder de `.env.example`. |
 | `JWT_EXPIRES_IN` | no | p. ej. `7d` (debe cuadrar con `sessionMaxAgeSeconds` del web). |

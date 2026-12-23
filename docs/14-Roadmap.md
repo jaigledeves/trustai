@@ -106,7 +106,6 @@ completar la visión; no se implementarán sin esa necesidad.
 | Producto | Linaje de versiones (`parent` / `supersedes`); identidad del emisor (firma del DTR, DID o X.509) |
 | Escala | Merkle batching (mencionado en ADR-003, sin implementar); migración a Base Mainnet con política de longevidad |
 | Madurez | Verificación del contrato también en Basescan (ya verificado en Sourcify); migración a NestJS 11, Zod 4 y Vitest 4 (los avisos críticos restantes de `tinypool` son solo de desarrollo y dependen de Vitest) |
-| Seguridad (revisión 2026-10-04) | Validar fuera del código: el límite por IP depende de que Vercel sobrescriba `X-Forwarded-For` y de la dirección que Railway entrega a la API |
 
 ## 6. Descartado
 
