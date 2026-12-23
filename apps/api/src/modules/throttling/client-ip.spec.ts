@@ -38,6 +38,33 @@ describe("resolveClientIp", () => {
     expect(resolveClientIp(req({ "x-proxy-secret": ["s3cret"], "x-client-ip": ["1.2.3.4"] }))).toBe("10.0.0.1");
   });
 
+  it("ignores x-real-ip outside Railway, where any client can send it", () => {
+    vi.stubEnv("RAILWAY_ENVIRONMENT_ID", undefined);
+    expect(resolveClientIp(req({ "x-real-ip": "5.6.7.8" }))).toBe("10.0.0.1");
+  });
+
+  describe("on Railway", () => {
+    beforeEach(() => vi.stubEnv("RAILWAY_ENVIRONMENT_ID", "env-1"));
+
+    it.each(["5.6.7.8", "2001:db8::1"])("uses the visitor IP set by its edge (%s)", (ip) => {
+      expect(resolveClientIp(req({ "x-real-ip": ip }))).toBe(ip);
+    });
+
+    it("still prefers the IP forwarded by the web with the proxy secret", () => {
+      const headers = { "x-proxy-secret": "s3cret", "x-client-ip": "1.2.3.4", "x-real-ip": "5.6.7.8" };
+      expect(resolveClientIp(req(headers))).toBe("1.2.3.4");
+    });
+
+    it("does not accept x-client-ip with a wrong secret", () => {
+      const headers = { "x-proxy-secret": "nope", "x-client-ip": "1.2.3.4", "x-real-ip": "5.6.7.8" };
+      expect(resolveClientIp(req(headers))).toBe("5.6.7.8");
+    });
+
+    it.each([undefined, "", "not-an-ip", ["5.6.7.8"]])("falls back to req.ip when x-real-ip is %j", (value) => {
+      expect(resolveClientIp(req({ "x-real-ip": value }))).toBe("10.0.0.1");
+    });
+  });
+
   it("returns undefined when there is no usable req.ip", () => {
     expect(resolveClientIp({ headers: {} })).toBeUndefined();
   });

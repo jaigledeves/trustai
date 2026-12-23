@@ -341,7 +341,12 @@ CORS y Cabeceras de seguridad).
   `apps/api/src/modules/auth/auth.controller.ts`).
 - **IP real tras el proxy:** el servidor de Next reenvía la IP del cliente
   en `x-client-ip` junto a `x-proxy-secret`; la API solo la acepta si el
-  secreto coincide con `TRUSTED_PROXY_SECRET`. Si no, usa la IP de conexión
+  secreto coincide con `TRUSTED_PROXY_SECRET`. La verificación pública va
+  directa del navegador a la API: en Railway se usa `X-Real-IP`, que su borde
+  sobrescribe. Railway lo describe como comportamiento actual, sin garantía a
+  futuro. Los pedidos por su red privada o por un proxy TCP no pasan por ese
+  borde y podrían falsificar la cabecera: no se debe exponer la API por esas
+  vías a terceros. En los demás casos se usa la IP de conexión
   (`apps/api/src/modules/throttling/client-ip.ts`).
 - **CORS:** lista de orígenes permitidos desde `CORS_ORIGINS`; el comodín
   `*` se ignora (`apps/api/src/cors-origins.ts`, `apps/api/src/main.ts`).
@@ -407,6 +412,6 @@ intentó refutar cada candidato.
 | Hallazgo | Estado | Siguiente paso |
 |---|---|---|
 | `enrichmentHash` sin sal en los registros `dtr-2` ya emitidos: quien tenga el archivo y la prueba puede adivinar el nombre de archivo por fuerza bruta en su equipo, sin consultar a Ancrux | corregido para los registros nuevos (`dtr-3`, ADR-017); aceptado para los `dtr-2`, porque lo anclado no se puede cambiar | Ninguno |
-| Extracción de PDF y llamada a la IA sin límites de páginas, caracteres ni tiempo | a validar | Prueba local con un PDF de alta compresión; limitar páginas y texto y fijar `max_completion_tokens` |
+| Extracción de PDF y llamada a la IA sin límites de páginas, caracteres ni tiempo | corregido (2026-12-23): límites de páginas, texto, tiempo y memoria (ver §8) | Fijar `max_completion_tokens` en la llamada a la IA |
 | Avisos restantes de `pnpm audit --prod` (2026-12-22): `zod` 3 y `deepmerge-ts` (altos), `file-type` (dos) y `@nestjs/core` 10 (moderados) | aceptado por ahora: la corrección exige una versión mayor y una búsqueda en el código no encontró uso directo de las funciones afectadas | Migrar a NestJS 11 y Zod 4, y revisar `deepmerge-ts` al actualizar Prisma |
-| Origen de la IP del cliente para los límites por IP | a validar | Confirmar el comportamiento de `X-Forwarded-For` en Vercel y la dirección que Railway entrega a la API |
+| En la verificación pública, los visitantes compartían el límite por IP, porque la API solo veía la dirección del proxy de Railway | corregido (2026-12-23): se usa `X-Real-IP` cuando la API corre en Railway. Vercel documenta que sobrescribe `X-Forwarded-For` | Ninguno |

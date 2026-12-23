@@ -38,7 +38,13 @@ async function bootApp(env: Record<string, string>): Promise<INestApplication> {
 }
 
 describe.skipIf(!dbAvailable)("Auth throttling E2E (A5)", () => {
-  const touchedKeys = ["AUTH_THROTTLE_LIMIT", "THROTTLE_LIMIT", "TRUSTED_PROXY_SECRET"] as const;
+  const touchedKeys = [
+    "AUTH_THROTTLE_LIMIT",
+    "THROTTLE_LIMIT",
+    "TRUSTED_PROXY_SECRET",
+    "PUBLIC_VERIFY_GET_THROTTLE_LIMIT",
+    "RAILWAY_ENVIRONMENT_ID",
+  ] as const;
   const saved = Object.fromEntries(touchedKeys.map((key) => [key, process.env[key]]));
   let app: INestApplication | undefined;
 
@@ -103,5 +109,23 @@ describe.skipIf(!dbAvailable)("Auth throttling E2E (A5)", () => {
       expect((await login("203.0.113.10", "wrong-secret")).status).toBe(401);
     }
     expect((await login("203.0.113.99", "wrong-secret")).status).toBe(429);
+  });
+
+  it("on Railway, one visitor who exhausts the public verification limit does not block another", async () => {
+    app = await bootApp({
+      PUBLIC_VERIFY_GET_THROTTLE_LIMIT: String(IP_LIMIT),
+      RAILWAY_ENVIRONMENT_ID: "e2e",
+    });
+    // The browser calls this route directly, so only Railway's edge knows the visitor.
+    const verify = (visitorIp: string) =>
+      request(app!.getHttpServer())
+        .get("/public/verify/00000000-0000-4000-8000-000000000000")
+        .set("x-real-ip", visitorIp);
+
+    for (let attempt = 1; attempt <= IP_LIMIT; attempt++) {
+      expect((await verify("203.0.113.10")).status).toBe(404);
+    }
+    expect((await verify("203.0.113.10")).status).toBe(429);
+    expect((await verify("203.0.113.20")).status).toBe(404);
   });
 });
