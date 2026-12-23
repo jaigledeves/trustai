@@ -64,7 +64,7 @@ a las variables de entorno:
 La pantalla de revisión avisa de que la IA solo lee el comienzo de un documento
 largo. La certificación cubre siempre el archivo completo. El límite de memoria
 del proceso es aproximado: se mide cada 50 ms e incluye el resto de la API. Un
-análisis detenido se reintenta como cualquier otro fallo del trabajo. El chunking del
+análisis detenido por tiempo o memoria no se reintenta. El chunking del
 diagrama no está implementado.
 
 ### 2. Análisis LLM (una sola llamada, salida estructurada)

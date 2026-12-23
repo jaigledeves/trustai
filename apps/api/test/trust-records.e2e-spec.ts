@@ -401,6 +401,33 @@ describe.skipIf(!dbAvailable || !storageAvailable)(
       expect(record?.aiSummary).toBeNull();
     });
 
+    it("ends the analysis of a document that exceeds the extraction limits without retries", async () => {
+      const userA = await createAuthenticatedUser("dtr-analysis-limit");
+      // One operand that the parser must hold in memory whole.
+      const pdfBytes = buildMinimalPdf(`[${"<</A 1>>".repeat(1_100_000)}] TJ`);
+      const uploadRes = await request(app.getHttpServer())
+        .post("/assets")
+        .set("Authorization", `Bearer ${userA.accessToken}`)
+        .attach("file", pdfBytes, { filename: "too-complex.pdf", contentType: "application/pdf" });
+      expect(uploadRes.status).toBe(201);
+      const { trustRecordId } = uploadRes.body as { trustRecordId: string };
+
+      const getDetail = () =>
+        request(app.getHttpServer())
+          .get(`/trust-records/${trustRecordId}`)
+          .set("Authorization", `Bearer ${userA.accessToken}`);
+      await vi.waitFor(
+        async () =>
+          expect((await getDetail()).body.analysisFailureReason).toContain("too complex to extract"),
+        { timeout: 20_000, interval: 250 },
+      );
+
+      const jobs = await prisma.$queryRaw`
+        SELECT state::text, retry_count FROM pgboss.job
+        WHERE name = 'analyze-document' AND data->>'trustRecordId' = ${trustRecordId}`;
+      expect(jobs).toEqual([{ state: "failed", retry_count: 0 }]);
+    });
+
     it("S-DTR-9: GET list is org-scoped (RNF-004) — org A never sees org B's records", async () => {
       const userA = await createAuthenticatedUser("dtr-list-org-a");
       const userB = await createAuthenticatedUser("dtr-list-org-b");
