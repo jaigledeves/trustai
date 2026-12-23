@@ -11,6 +11,7 @@ import {
   CONFIRM_ANCHOR_QUEUE,
   ConfirmAnchorHandler,
 } from "../../application/certification/jobs/confirm-anchor.handler";
+import { NoTextLayerError, TextExtractionLimitError } from "../../ports/text-extraction.port";
 import { PgBossService } from "./pgboss.service";
 
 /**
@@ -40,13 +41,23 @@ export class JobRegistrationService implements OnModuleInit {
       expireInSeconds: 300,
     });
 
-    await boss.work(ANALYZE_DOCUMENT_QUEUE, async ([job]) => {
+    await boss.work(ANALYZE_DOCUMENT_QUEUE, { perJobResults: true }, async ([job]) => {
       if (!job) {
-        return;
+        return [];
       }
-      await this.analyzeDocumentHandler.handle(
-        job.data as Parameters<AnalyzeDocumentHandler["handle"]>[0],
-      );
+      try {
+        await this.analyzeDocumentHandler.handle(
+          job.data as Parameters<AnalyzeDocumentHandler["handle"]>[0],
+        );
+      } catch (error) {
+        if (error instanceof NoTextLayerError || error instanceof TextExtractionLimitError) {
+          // The cause is the file itself, so a retry would very likely fail
+          // again at full cost. "deadletter" fails the job without retries.
+          return [{ id: job.id, status: "deadletter", output: error }];
+        }
+        throw error;
+      }
+      return [{ id: job.id, status: "completed" }];
     });
 
     this.logger.log(`Registered worker for queue "${ANALYZE_DOCUMENT_QUEUE}"`);

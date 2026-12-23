@@ -270,7 +270,7 @@ there is no separate worker process in this MVP).
 
 | Job | Handler | Payload | Retry / timeout policy |
 |---|---|---|---|
-| `analyze-document` | `AnalyzeDocumentHandler` | `{ trustRecordId, assetId, organizationId }` | pg-boss `retryLimit: 3`, `retryBackoff: true`, `retryDelay: 30s`, `expireInSeconds: 300`. Any thrown error (no text layer, extraction limit exceeded, AI provider failure, schema-invalid AI output) is surfaced as the job's `failed`/`retry` state — read back by `GET /trust-records/:id`'s analysis-failure visibility (see below), not a silent DRAFT stall. |
+| `analyze-document` | `AnalyzeDocumentHandler` | `{ trustRecordId, assetId, organizationId }` | pg-boss `retryLimit: 3`, `retryBackoff: true`, `retryDelay: 30s`, `expireInSeconds: 300`. Any thrown error (no text layer, extraction limit exceeded, AI provider failure, schema-invalid AI output) is surfaced as the job's `failed`/`retry` state — read back by `GET /trust-records/:id`'s analysis-failure visibility (see below), not a silent DRAFT stall. A PDF without a text layer or over an extraction limit fails the job at once, without retries. |
 | `anchor-dtr` | `AnchorDtrHandler` | `{ trustRecordId, canonicalHash }` | pg-boss `retryLimit: 5`, `retryBackoff: true`, `retryDelay: 60s`, `expireInSeconds: 600`. On success, persists the tx as `PENDING` and enqueues `confirm-anchor`. On an `AlreadyAnchored` revert, certifies the record directly (ANCHORING→CERTIFIED) — nothing to poll for, the hash is already a confirmed on-chain fact (durability: a worker restart re-processing the same job never double-submits). |
 | `confirm-anchor` | `ConfirmAnchorHandler` | `{ trustRecordId, txHash, anchorId, attemptStartedAt }` | No fixed pg-boss retry — the handler manages its own loop via self-requeue: polls `AnchorPort.getConfirmationStatus`, and if `< 2` confirmations (INV-32) and the timeout window hasn't elapsed, re-schedules itself via `sendAfter(CONFIRM_ANCHOR_POLL_INTERVAL_SECONDS)`. On `>= 2` confirmations: `Anchor` → `CONFIRMED` (with `blockTimestamp`), `TrustRecord` ANCHORING→CERTIFIED. On timeout (`CONFIRM_ANCHOR_TIMEOUT_SECONDS`, default 600s): ANCHORING→FAILED (visible, not a silent stall) then immediately FAILED→ANCHORING with a fresh `anchor-dtr` job re-enqueued atomically (RF-033 automatic retry). |
 
@@ -281,5 +281,5 @@ visibility" decision). Instead, the detail endpoint joins the latest `analyze-do
 row for that record (`data->>'trustRecordId'`) and surfaces `output.message` as
 `analysisFailureReason` whenever that job's state is `failed` **or** `retry` — deliberately
 including the in-progress `retry` state, not just the terminal `failed` one, since with
-`retryDelay: 30s`/`retryLimit: 3` a genuinely failed analysis (e.g. a scanned PDF with no text
-layer) would otherwise stay invisible for 90+ seconds after the very first attempt.
+`retryDelay: 30s`/`retryLimit: 3` a genuinely failed analysis (e.g. an AI provider outage)
+would otherwise stay invisible for 90+ seconds after the very first attempt.
