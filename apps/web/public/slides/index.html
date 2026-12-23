@@ -267,7 +267,7 @@
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
   }
   .card + .card { margin-top: 12px; }
-  .grid2 > .card + .card { margin-top: 0; }
+  .grid2 > .card + .card, .grid3 > .card + .card { margin-top: 0; }
   .card .ct { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 10px; font-weight: 650; }
   .card .ctitle { font-weight: 700; font-size: 0.98rem; color: var(--primary-soft); margin-bottom: 6px; }
   .card .ctitle.mono { font-family: var(--mono); font-size: 0.9rem; }
@@ -483,7 +483,7 @@
         <h2>¿Qué es un <span class="accent">Registro Digital de Confianza</span>?</h2>
         <p class="lead">Un DTR (Registro Digital de Confianza) es la partida de nacimiento de tu documento: prueba <b class="green">qué</b> se certificó, que existía <b class="green">como muy tarde en la fecha del bloque</b> y que <b class="green">no cambió ni un carácter</b> desde entonces.</p>
         <div class="stack" style="gap:12px;margin-top:6px">
-          <div class="fragment step"><span class="num">1</span><div><div class="st">No guarda tu archivo</div><div class="ss">Solo su huella. El contenido nunca se hace público.</div></div></div>
+          <div class="fragment step"><span class="num">1</span><div><div class="st">El registro no contiene tu archivo</div><div class="ss">Solo su huella. El contenido nunca se hace público.</div></div></div>
           <div class="fragment step"><span class="num">2</span><div><div class="st">Cualquier cambio es detectable</div><div class="ss">El anclaje vive en un contrato sin owner: ni Ancrux puede modificarlo.</div></div></div>
           <div class="fragment step"><span class="num">3</span><div><div class="st">Es público y verificable</div><div class="ss">Cualquiera comprueba su validez con un enlace o un QR.</div></div></div>
         </div>
@@ -506,7 +506,7 @@
     <span class="kicker">Flujo</span>
     <h2>De la subida a la <span class="accent">prueba pública</span></h2>
 
-    <div class="flabel">UC-01 · Certificación del activo</div>
+    <div class="flabel">UC-01 · Certificación completa (la privada no sube el archivo ni usa IA)</div>
     <div class="flowline">
       <div class="fstep">
         <span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg></span>
@@ -570,6 +570,28 @@
     </div>
   </section>
 
+  <!-- SLIDE — CERTIFICACIÓN PRIVADA -->
+  <section class="slide dense">
+    <span class="kicker">Privacidad</span>
+    <h2>Certificar <span class="accent">sin entregar el archivo</span></h2>
+    <p class="head-lead">En la certificación privada, tu navegador calcula la huella y Ancrux recibe solo esa huella, el tamaño y el tipo.</p>
+    <table>
+      <thead><tr><th style="width:30%"></th><th>Completa</th><th>Privada</th></tr></thead>
+      <tbody>
+        <tr><td><span class="em">El archivo</span></td><td class="mut">Se guarda cifrado y no se publica</td><td>No sale de tu dispositivo</td></tr>
+        <tr><td><span class="em">Análisis de IA</span></td><td class="mut">Resumen, tipo de documento e idioma</td><td>No interviene</td></tr>
+        <tr><td><span class="em">Ancrux comprueba que sea un PDF</span></td><td class="mut">Sí</td><td>No: no recibe el archivo</td></tr>
+        <tr><td><span class="em">Huella y fecha en la blockchain</span></td><td class="mut">Sí</td><td>Sí</td></tr>
+        <tr><td><span class="em">Verificación pública</span></td><td class="mut">Con el archivo original</td><td>Con el archivo original</td></tr>
+      </tbody>
+    </table>
+    <div class="grid2">
+      <div class="card good"><div class="ct">Qué prueba</div><p class="desc">Que esa huella existía en la fecha del bloque y que el archivo presentado coincide con ella.</p></div>
+      <div class="card"><div class="ct">Qué no prueba</div><p class="desc">Qué decía el documento ni quién lo escribió. Si pierdes el archivo, no se puede verificar: Ancrux no tiene copia.</p></div>
+    </div>
+    <div class="callout">El modo forma parte de lo anclado: un registro privado no puede presentarse como si tuviera un análisis revisado (ADR-017).</div>
+  </section>
+
   <!-- SLIDE 3 — ARQUITECTURA HEXAGONAL -->
   <section class="slide dense">
     <span class="kicker">Cómo está hecho por dentro</span>
@@ -617,7 +639,7 @@
           <p class="desc">Serialización determinista (RFC 8785): claves ordenadas, números normalizados, campos nulos excluidos. El mismo DTR produce la misma cadena en cualquier entorno.</p>
         </div>
         <div class="card">
-          <div class="ctitle mono">computeDtr2Hashes(record)</div>
+          <div class="ctitle mono">computeDtr3Hashes(record)</div>
           <p class="desc">SHA-256 sobre la forma canónica → <code>coreHash</code>, <code>enrichmentHash</code> y <code>anchorHash</code> (hex de 64). Idempotente: mismo DTR, mismos hashes.</p>
         </div>
         <div class="card">
@@ -626,9 +648,10 @@
         </div>
       </div>
       <div>
-        <div class="flabel" style="margin-top:0">Esquema DTR (Zod · dtr-2)</div>
-        <pre><code><span class="k">const</span> TrustRecordV2Schema = z.object({
-  schemaVersion: z.literal(<span class="s">"dtr-2"</span>),
+        <div class="flabel" style="margin-top:0">Esquema DTR (Zod · dtr-3, simplificado)</div>
+        <pre><code><span class="k">const</span> TrustRecordV3Schema = z.object({
+  schemaVersion: z.literal(<span class="s">"dtr-3"</span>),
+  mode: <span class="s">"full"</span> | <span class="s">"private"</span>,
   issuedAt: z.string(),
   core: z.object({            <span class="c">// derivable del archivo</span>
     asset: z.object({
@@ -637,15 +660,18 @@
       sizeBytes: z.number().int().positive(),
     }),
   }),
-  enrichment: z.object({      <span class="c">// metadatos + IA</span>
+  enrichment: z.object({
+    salt: z.string(),         <span class="c">// 32 bytes aleatorios</span>
+                              <span class="c">// solo en modo "full":</span>
     asset:    z.object({ filename: z.string().optional() }),
     analysis: z.object({ summary, classification, language }),
     provenance: z.object({ provider, model, modelVersion,
                            promptVersion, taxonomyVersion, analyzedAt }),
   }),
 });
-<span class="c">// anchorHash = sha256(JCS({schemaVersion, issuedAt, coreHash, enrichmentHash}))</span></code></pre>
-        <div class="callout green"><b>124 pruebas unitarias</b> — canonicalización, dtr-1/dtr-2, paquete de prueba y verificación independiente.</div>
+<span class="c">// anchorHash = sha256(JCS({schemaVersion, mode, issuedAt,
+//                          coreHash, enrichmentHash}))</span></code></pre>
+        <div class="callout green"><b>143 pruebas unitarias</b> — canonicalización, dtr-1/dtr-2/dtr-3, paquete de prueba y verificación independiente.</div>
       </div>
     </div>
   </section>
@@ -718,6 +744,10 @@
           <div class="ctitle">OpenAiAnalysisAdapter</div>
           <p class="desc">Envía el texto del activo al modelo configurado (por defecto <code>gpt-5.4-nano</code>). La respuesta se valida con Zod antes de persistirse en el DTR.</p>
         </div>
+        <div class="card blue">
+          <div class="ctitle">El PDF es un archivo no confiable</div>
+          <p class="desc">Se lee en un hilo aparte, con límites de páginas, texto, tiempo y memoria: un PDF hostil no bloquea la API.</p>
+        </div>
         <p class="desc" style="margin-top:14px">Selección por entorno: <code>AI_ADAPTER=stub|openai</code></p>
         <div class="callout"><b>ADR-004:</b> el stub es ciudadano de primera clase, no un truco de testing — permite demos offline y CI 100% determinista.</div>
       </div>
@@ -780,14 +810,14 @@ provenance: {
     <h2>Pruebas y <span class="accent">CI</span></h2>
     <div class="grid3">
       <div class="card center">
-        <div class="statbig">878</div>
+        <div class="statbig">1108</div>
         <div class="sl">Pruebas automatizadas</div>
-        <div class="ssl">dtr-core 124 · utils 11 · verify-cli 38 · API 326 · Web 379</div>
+        <div class="ssl">dtr-core 143 · utils 11 · verify-cli 46 · API 429 · Web 479</div>
       </div>
       <div class="card center">
         <div class="statbig">E2E</div>
         <div class="sl">End-to-end real</div>
-        <div class="ssl">Playwright + Base Sepolia real</div>
+        <div class="ssl">Playwright + Base Sepolia real, fuera del CI</div>
       </div>
       <div class="card center">
         <div class="statbig">CI</div>
@@ -825,6 +855,7 @@ provenance: {
         <tr><td><code>014</code></td><td><span class="em">Clasificador de severidad de veredicto compartido y token <code>--warning</code></span></td><td class="mut">Duplicar la regla en cada componente (riesgo de que diverjan)</td></tr>
         <tr><td><code>015</code></td><td><span class="em">dtr-2: núcleo y enriquecimiento separados</span></td><td class="mut">Anclar solo <code>coreHash</code> (el análisis IA queda sin proteger) / dos anclajes (doble gas)</td></tr>
         <tr><td><code>016</code></td><td><span class="em">Paquete de prueba público <code>ancrux-proof-1</code></span></td><td class="mut">Publicar el DTR completo (expone el análisis IA) / paquete firmado por Ancrux (exige confiar en el emisor)</td></tr>
+        <tr><td><code>017</code></td><td><span class="em">dtr-3: modo de certificación anclado y sal</span></td><td class="mut">Huella con clave de la persona (perderla impide verificar) / dtr-2 con un análisis vacío (afirma algo que no ocurrió)</td></tr>
       </tbody>
     </table>
   </section>
@@ -835,19 +866,20 @@ provenance: {
     <h2><span class="accent">Resultados</span></h2>
     <div class="grid3">
       <div class="card center"><div class="statbig">MVP</div><div class="sl">Completo y en producción</div><div class="ssl">Flujo end-to-end contra Base Sepolia real</div></div>
-      <div class="card center"><div class="statbig">878</div><div class="sl">Pruebas automáticas</div><div class="ssl">Unitarias de 5 paquetes; E2E y Foundry aparte</div></div>
-      <div class="card center"><div class="statbig">16</div><div class="sl">ADRs documentados</div><div class="ssl">Con alternativas y consecuencias</div></div>
+      <div class="card center"><div class="statbig">1108</div><div class="sl">Pruebas automáticas</div><div class="ssl">Unitarias de 5 paquetes; E2E y Foundry aparte</div></div>
+      <div class="card center"><div class="statbig">17</div><div class="sl">ADRs documentados</div><div class="ssl">Con alternativas y consecuencias</div></div>
     </div>
     <div class="grid2" style="margin-top:16px">
       <div class="card good">
         <div class="ct">Funciona en producción</div>
         <ul class="clist ok">
-          <li>Registro de usuario + verificación de email</li>
-          <li>Subida de activos (PDF) cifrados en R2</li>
+          <li>Cuentas de usuario, con activación manual por ahora</li>
+          <li>Certificación completa: PDF cifrado en R2</li>
+          <li>Certificación privada: el PDF no sale del dispositivo</li>
           <li>Análisis IA (gpt-5.4-nano) → DTR estructurado</li>
           <li>Anclaje on-chain → estado CERTIFIED</li>
           <li>Verificación pública sin cuenta (UC-02)</li>
-          <li>Paquete de prueba ancrux-proof-1 y verificación independiente (navegador y CLI)</li>
+          <li>Paquete de prueba público y verificación independiente (navegador y CLI)</li>
         </ul>
       </div>
       <div class="card">
@@ -876,7 +908,7 @@ provenance: {
         </div>
       </div>
       <div class="stack" style="align-items:center">
-        <!-- TODO: apuntar a un DTR dtr-2 cuando se certifique el nuevo ejemplo -->
+        <!-- TODO: apuntar a un DTR dtr-3 cuando se certifique el nuevo ejemplo -->
         <div class="qrcard fragment">
           <svg class="qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges"><path fill="none" d="M0 0h41v41H0z"/><path stroke="currentColor" d="M2 2.5h7M11 2.5h2M16 2.5h1M18 2.5h1M23 2.5h4M28 2.5h1M32 2.5h7M2 3.5h1M8 3.5h1M13 3.5h3M17 3.5h1M19 3.5h2M22 3.5h2M27 3.5h4M32 3.5h1M38 3.5h1M2 4.5h1M4 4.5h3M8 4.5h1M10 4.5h2M13 4.5h1M15 4.5h2M18 4.5h1M23 4.5h1M26 4.5h1M32 4.5h1M34 4.5h3M38 4.5h1M2 5.5h1M4 5.5h3M8 5.5h1M10 5.5h2M19 5.5h1M25 5.5h1M27 5.5h4M32 5.5h1M34 5.5h3M38 5.5h1M2 6.5h1M4 6.5h3M8 6.5h1M10 6.5h2M14 6.5h1M17 6.5h7M25 6.5h1M30 6.5h1M32 6.5h1M34 6.5h3M38 6.5h1M2 7.5h1M8 7.5h1M10 7.5h3M16 7.5h4M22 7.5h3M26 7.5h2M29 7.5h1M32 7.5h1M38 7.5h1M2 8.5h7M10 8.5h1M12 8.5h1M14 8.5h1M16 8.5h1M18 8.5h1M20 8.5h1M22 8.5h1M24 8.5h1M26 8.5h1M28 8.5h1M30 8.5h1M32 8.5h7M10 9.5h2M13 9.5h2M17 9.5h1M19 9.5h5M26 9.5h1M30 9.5h1M2 10.5h1M4 10.5h5M14 10.5h5M21 10.5h1M27 10.5h2M30 10.5h1M32 10.5h5M2 11.5h1M4 11.5h2M7 11.5h1M9 11.5h2M12 11.5h1M14 11.5h4M20 11.5h1M22 11.5h1M24 11.5h3M35 11.5h1M37 11.5h1M6 12.5h3M11 12.5h4M16 12.5h3M21 12.5h1M24 12.5h1M28 12.5h3M32 12.5h1M34 12.5h2M37 12.5h2M3 13.5h1M9 13.5h1M16 13.5h2M21 13.5h4M26 13.5h1M28 13.5h5M35 13.5h1M38 13.5h1M3 14.5h2M7 14.5h2M10 14.5h1M14 14.5h2M17 14.5h1M19 14.5h3M24 14.5h2M27 14.5h2M31 14.5h2M34 14.5h1M36 14.5h3M2 15.5h4M7 15.5h1M9 15.5h2M14 15.5h3M21 15.5h1M24 15.5h2M28 15.5h1M33 15.5h1M37 15.5h1M4 16.5h3M8 16.5h6M17 16.5h1M20 16.5h1M22 16.5h2M28 16.5h2M31 16.5h1M33 16.5h3M38 16.5h1M2 17.5h2M5 17.5h1M10 17.5h3M15 17.5h2M18 17.5h1M23 17.5h2M26 17.5h1M28 17.5h2M31 17.5h4M3 18.5h1M5 18.5h5M11 18.5h3M17 18.5h1M20 18.5h4M27 18.5h1M31 18.5h4M36 18.5h1M38 18.5h1M2 19.5h5M10 19.5h1M12 19.5h1M17 19.5h2M23 19.5h1M25 19.5h2M28 19.5h1M35 19.5h1M37 19.5h1M2 20.5h1M4 20.5h1M6 20.5h1M8 20.5h1M11 20.5h1M14 20.5h3M19 20.5h2M22 20.5h1M24 20.5h1M27 20.5h1M29 20.5h1M31 20.5h1M33 20.5h1M37 20.5h2M4 21.5h3M9 21.5h2M13 21.5h2M16 21.5h1M18 21.5h1M23 21.5h1M30 21.5h1M34 21.5h2M38 21.5h1M4 22.5h6M11 22.5h5M19 22.5h1M22 22.5h1M24 22.5h1M26 22.5h7M34 22.5h3M2 23.5h3M6 23.5h1M9 23.5h3M13 23.5h2M16 23.5h1M18 23.5h6M25 23.5h1M30 23.5h1M35 23.5h1M37 23.5h1M2 24.5h1M6 24.5h1M8 24.5h2M13 24.5h3M17 24.5h1M19 24.5h1M23 24.5h1M26 24.5h2M29 24.5h2M32 24.5h4M38 24.5h1M2 25.5h1M4 25.5h4M10 25.5h1M12 25.5h1M19 25.5h5M25 25.5h1M28 25.5h7M5 26.5h6M12 26.5h4M17 26.5h2M23 26.5h1M25 26.5h1M27 26.5h3M32 26.5h3M36 26.5h1M38 26.5h1M2 27.5h2M5 27.5h1M7 27.5h1M11 27.5h1M13 27.5h1M16 27.5h2M20 27.5h1M22 27.5h2M25 27.5h2M30 27.5h2M36 27.5h1M2 28.5h1M5 28.5h2M8 28.5h2M12 28.5h1M14 28.5h5M21 28.5h1M23 28.5h2M26 28.5h2M29 28.5h2M32 28.5h2M37 28.5h2M2 29.5h1M4 29.5h2M7 29.5h1M10 29.5h1M13 29.5h1M17 29.5h1M20 29.5h5M26 29.5h1M28 29.5h4M33 29.5h1M35 29.5h1M37 29.5h2M2 30.5h1M4 30.5h3M8 30.5h1M10 30.5h1M13 30.5h5M19 30.5h3M24 30.5h1M26 30.5h9M36 30.5h3M10 31.5h1M14 31.5h3M18 31.5h1M21 31.5h2M24 31.5h3M30 31.5h1M34 31.5h2M37 31.5h1M2 32.5h7M14 32.5h1M16 32.5h2M20 32.5h1M22 32.5h1M24 32.5h1M26 32.5h1M28 32.5h1M30 32.5h1M32 32.5h1M34 32.5h1M36 32.5h1M38 32.5h1M2 33.5h1M8 33.5h1M10 33.5h7M18 33.5h1M30 33.5h1M34 33.5h2M37 33.5h2M2 34.5h1M4 34.5h3M8 34.5h1M10 34.5h3M15 34.5h1M17 34.5h1M20 34.5h6M27 34.5h8M36 34.5h2M2 35.5h1M4 35.5h3M8 35.5h1M10 35.5h1M12 35.5h3M16 35.5h3M23 35.5h1M25 35.5h2M29 35.5h4M34 35.5h1M38 35.5h1M2 36.5h1M4 36.5h3M8 36.5h1M10 36.5h2M13 36.5h1M15 36.5h1M19 36.5h1M22 36.5h1M26 36.5h1M28 36.5h2M31 36.5h1M35 36.5h1M37 36.5h2M2 37.5h1M8 37.5h1M11 37.5h3M18 37.5h1M20 37.5h1M23 37.5h1M28 37.5h1M30 37.5h1M32 37.5h1M34 37.5h1M38 37.5h1M2 38.5h7M10 38.5h1M12 38.5h4M18 38.5h3M24 38.5h1M26 38.5h4M31 38.5h1M34 38.5h5"/></svg>
           <div class="cap">Verificación pública de Ancrux</div>
@@ -892,10 +924,16 @@ provenance: {
     <h2>Verificación <span class="accent">independiente</span></h2>
     <p class="head-lead">Con el archivo y el paquete de prueba, cualquiera comprueba el registro sin depender de Ancrux.</p>
 
-    <div class="flabel">Siete pasos · el mismo orquestador de <code>dtr-core</code> en navegador y CLI</div>
+    <div class="grid3">
+      <div class="card good"><div class="ct">Pregunta 1</div><p class="desc">¿Es el mismo archivo que se certificó?</p></div>
+      <div class="card good"><div class="ct">Pregunta 2</div><p class="desc">¿Los datos del registro son coherentes?</p></div>
+      <div class="card good"><div class="ct">Pregunta 3</div><p class="desc">¿Consta en un registro público que Ancrux no puede modificar?</p></div>
+    </div>
+
+    <div class="flabel">Por dentro, siete pasos · el mismo orquestador de <code>dtr-core</code> en navegador y CLI</div>
     <div class="lifecycle">
       <div class="chip"><div class="cn">1 · Archivo</div><div class="cs">SHA-256 local, es un PDF</div></div>
-      <div class="chip"><div class="cn">2 · Prueba</div><div class="cs">ancrux-proof-1 válido</div></div>
+      <div class="chip"><div class="cn">2 · Prueba</div><div class="cs">ancrux-proof-1 o 2</div></div>
       <div class="chip"><div class="cn">3 · coreHash</div><div class="cs">recalculado del archivo</div></div>
       <div class="chip"><div class="cn">4 · anchorHash</div><div class="cs">recalculado de la prueba</div></div>
       <div class="chip"><div class="cn">5 · Red</div><div class="cs">el RPC sirve la cadena</div></div>
@@ -915,7 +953,7 @@ provenance: {
         <p class="desc" style="margin-top:10px">Códigos de salida: <code>0</code> verificado · <code>1</code> no verificado · <code>2</code> error de uso · <code>3</code> no verificable de forma independiente.</p>
       </div>
     </div>
-    <div class="callout">Los registros recientes son <b>dtr-2</b> y admiten esta verificación. Los registros heredados <b>dtr-1</b> los verifica el servidor de Ancrux.</div>
+    <div class="callout">Los registros nuevos son <b>dtr-3</b>. Los <b>dtr-2</b> y <b>dtr-3</b> admiten esta verificación. Los registros heredados <b>dtr-1</b> los verifica el servidor de Ancrux.</div>
   </section>
 
   <!-- SLIDE — PRÓXIMOS PASOS -->
@@ -946,7 +984,7 @@ provenance: {
       <div class="card blue fragment"><p><b>Separar el núcleo verificable del análisis IA</b> permite comprobar un registro sin confiar en quien lo emite.</p></div>
       <div class="card fragment"><p><b>La arquitectura hexagonal</b> permitió desarrollar y probar el dominio aislado por completo de la infraestructura, sin acoplarlo a ningún framework ni servicio externo.</p></div>
       <div class="card fragment"><p><b>dtr-core como paquete puro</b> garantiza que la canonicalización y la verificación sean reproducibles por cualquier implementación futura, en cualquier lenguaje.</p></div>
-      <div class="card good fragment"><p><b>El MVP está en producción</b>, con flujo completo probado end-to-end contra Base Sepolia real y 878 pruebas automáticas pasando en CI.</p></div>
+      <div class="card good fragment"><p><b>El MVP está en producción</b>, con flujo completo probado end-to-end contra Base Sepolia real y 1108 pruebas automáticas pasando en CI.</p></div>
     </div>
   </section>
 
@@ -969,7 +1007,7 @@ provenance: {
 <div class="chrome">
   <div class="nav-hint">Usa <kbd>←</kbd> <kbd>→</kbd> o <kbd>espacio</kbd></div>
   <div class="dots" id="dots"></div>
-  <div class="counter" id="counter">01 / 17</div>
+  <div class="counter" id="counter">01 / 18</div>
 </div>
 
 <script>
