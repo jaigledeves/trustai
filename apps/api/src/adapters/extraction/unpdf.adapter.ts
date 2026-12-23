@@ -17,6 +17,8 @@ export interface TextExtractionLimits {
   /**
    * How much the whole process may grow during one extraction. It covers those
    * buffers: a compressed PDF of 600 KB can need more than 1 GB once inflated.
+   * Approximate: it is sampled, and it includes whatever else the API does.
+   * pg-boss runs one analysis at a time, so two never share this budget.
    */
   maxProcessGrowthMb: number;
 }
@@ -45,15 +47,23 @@ const { parentPort, workerData } = require("node:worker_threads");
   const { getDocumentProxy } = await import(unpdfUrl);
   const pdf = await getDocumentProxy(bytes);
   let text = "";
+  const append = (part) => {
+    text += part;
+    // Only the returned text counts, so collapse before deciding to stop.
+    if (text.length >= maxCharacters) text = text.replace(/\\s+/g, " ");
+  };
   for (let n = 1; n <= Math.min(pdf.numPages, maxPages) && text.length < maxCharacters; n++) {
-    if (n > 1) text += "\\n";
+    if (n > 1) append("\\n");
     const reader = (await pdf.getPage(n)).streamTextContent().getReader();
     while (text.length < maxCharacters) {
       const { done, value } = await reader.read();
       if (done) break;
-      for (const item of value.items) {
-        if (item.str != null) text += item.str + (item.hasEOL ? "\\n" : "");
-      }
+      append(
+        value.items
+          .filter((item) => item.str != null)
+          .map((item) => item.str + (item.hasEOL ? "\\n" : ""))
+          .join(""),
+      );
     }
   }
   // The cut can split a surrogate pair, which is not valid text to send.

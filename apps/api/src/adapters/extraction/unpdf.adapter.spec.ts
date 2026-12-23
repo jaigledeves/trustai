@@ -102,6 +102,15 @@ describe("UnpdfTextExtractionAdapter limits", () => {
     expect(await adapter.extractText(buildMinimalPdf(textPage("Hello World")))).toBe("Hello");
   });
 
+  it("does not count the whitespace it removes towards the character limit", async () => {
+    const adapter = new UnpdfTextExtractionAdapter({ maxCharacters: 10 });
+    const blankPages = Array.from({ length: 20 }, () => "");
+
+    const text = await adapter.extractText(buildMinimalPdf(...blankPages, textPage("Hello")));
+
+    expect(text.trim()).toBe("Hello");
+  });
+
   it("stops a document that takes too long", async () => {
     const adapter = new UnpdfTextExtractionAdapter({ timeoutMs: 1 });
 

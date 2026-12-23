@@ -62,7 +62,9 @@ a las variables de entorno:
 | Crecimiento de memoria del proceso | 384 MB | Se detiene el hilo y falla el análisis |
 
 La pantalla de revisión avisa de que la IA solo lee el comienzo de un documento
-largo. La certificación cubre siempre el archivo completo. El chunking del
+largo. La certificación cubre siempre el archivo completo. El límite de memoria
+del proceso es aproximado: se mide cada 50 ms e incluye el resto de la API. Un
+análisis detenido se reintenta como cualquier otro fallo del trabajo. El chunking del
 diagrama no está implementado.
 
 ### 2. Análisis LLM (una sola llamada, salida estructurada)
