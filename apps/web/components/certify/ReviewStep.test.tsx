@@ -80,7 +80,7 @@ describe("ReviewStep (spec: AI Analysis Display + Review Edit)", () => {
     expect(screen.getByText("No pudimos analizar este documento")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "El documento no tiene texto extraíble. Por ahora solo se admiten PDFs con texto, no imágenes escaneadas.",
+        "El documento no tiene texto extraíble: puede ser una imagen escaneada. Puedes descartar este borrador y certificarlo con la certificación privada, que no necesita análisis.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/no extractable text layer/i)).not.toBeInTheDocument();

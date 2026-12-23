@@ -32,16 +32,19 @@ export const verifyDictionary = {
   landing: {
     recordLabel: "Registro Digital de Confianza (DTR)",
     anchoredBadge: "Anclado en blockchain",
-    integrityValidLabel: "Integridad confirmada",
-    integrityInvalidLabel: "Integridad no confirmada",
+    integrityValidLabel: "Integridad del registro confirmada",
+    integrityInvalidLabel: "Integridad del registro no confirmada",
     verifiedAtLabel: "Verificado el",
     txHashLabel: "Transacción",
     anchorExplorerLinkLabel: "Ver transacción en el explorador",
     anchorNotAnchoredLabel: "Este registro todavía no fue anclado en la blockchain.",
     /** The card describes the record alone: nobody has provided a file to compare yet. */
+    verdictTitles: {
+      VALID: "Registro confirmado",
+    },
     verdictMessages: {
       VALID:
-        "El registro es coherente y está confirmado en la blockchain. Para saber si tu archivo es el certificado, compruébalo más abajo.",
+        "El registro es coherente y está confirmado en la blockchain. Todavía no comprobamos tu archivo: hazlo más abajo para saber si es el certificado.",
       PENDING_ANCHOR:
         "El registro es coherente, pero su anclaje en la blockchain todavía está siendo procesado.",
     },
@@ -241,6 +244,11 @@ export const verifyDictionary = {
         title: "Verificado de forma independiente",
         message:
           "Tu archivo es el mismo que se certificó y la certificación consta en un registro público. Lo comprobó tu navegador, sin depender del veredicto de Ancrux.",
+      },
+      different_file: {
+        title: "Este archivo no es el certificado",
+        message:
+          "Es distinto del que se certificó: puede ser otro documento o una versión modificada. Lo comprobó tu navegador, sin depender del veredicto de Ancrux.",
       },
       failed: {
         title: "No verificado",

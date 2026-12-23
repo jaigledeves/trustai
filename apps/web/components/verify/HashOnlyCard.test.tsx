@@ -33,8 +33,12 @@ describe("HashOnlyCard (spec: web-public-verify — Hash-Only Card Without Analy
     const jsx = await HashOnlyCard({ id: "rec-1" });
     render(jsx);
 
-    expect(screen.getByText("Válido")).toBeInTheDocument();
-    // Nobody has uploaded a file yet, so the card must not say that one matches.
+    // Nobody has provided a file yet: "Válido" here would read as "your file is
+    // valid" to someone holding a modified copy.
+    expect(screen.getByRole("heading", { name: "Registro confirmado" })).toBeInTheDocument();
+    expect(screen.queryByText("Válido")).not.toBeInTheDocument();
+    expect(screen.getByText(/Todavía no comprobamos tu archivo/)).toBeInTheDocument();
+    expect(screen.getByText("Integridad del registro confirmada")).toBeInTheDocument();
     expect(screen.getByText(verifyDictionary.landing.verdictMessages.VALID)).toBeInTheDocument();
     expect(screen.queryByText(verifyDictionary.verdicts.VALID.message)).not.toBeInTheDocument();
     expect(screen.queryByText(verifyDictionary.landing.privateBadge)).not.toBeInTheDocument();
@@ -155,7 +159,7 @@ describe("HashOnlyCard (spec: web-public-verify — Hash-Only Card Without Analy
 
     const validJsx = await HashOnlyCard({ id: "rec-2" });
     const { unmount: unmountValid } = render(validJsx);
-    const validTitle = screen.getByText(verifyDictionary.verdicts.VALID.title);
+    const validTitle = screen.getByText("Registro confirmado");
     expect(validTitle.className).toMatch(/text-success/);
     unmountValid();
 

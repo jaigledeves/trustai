@@ -39,7 +39,10 @@ export async function HashOnlyCard({ id }: HashOnlyCardProps) {
   const result = await fetchHash(id);
   const t = verifyDictionary.landing;
   const verdictCopy = verifyDictionary.verdicts[result.verdict];
-  // The upload verdicts speak of "the file you uploaded", and there is none here.
+  // The upload verdicts speak of "the file you uploaded", and there is none here:
+  // a bare "Válido" would read as "your file is valid" before any check.
+  const recordTitles: Partial<Record<VerifyVerdict, string>> = t.verdictTitles;
+  const title = recordTitles[result.verdict] ?? verdictCopy.title;
   const recordMessages: Partial<Record<VerifyVerdict, string>> = t.verdictMessages;
   const message = recordMessages[result.verdict] ?? verdictCopy.message;
   const severity = classifyVerdict(result.verdict);
@@ -60,7 +63,7 @@ export async function HashOnlyCard({ id }: HashOnlyCardProps) {
       </div>
 
       <h2 className={cn("mt-5 text-2xl font-semibold", VERDICT_TITLE_COLOR[severity])}>
-        {verdictCopy.title}
+        {title}
       </h2>
       <p className="mt-1 text-pretty">{message}</p>
 

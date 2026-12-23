@@ -97,7 +97,7 @@ export const certifyDictionary = {
    */
   analysisError: {
     noTextLayer:
-      "El documento no tiene texto extraíble. Por ahora solo se admiten PDFs con texto, no imágenes escaneadas.",
+      "El documento no tiene texto extraíble: puede ser una imagen escaneada. Puedes descartar este borrador y certificarlo con la certificación privada, que no necesita análisis.",
     tooComplex:
       "El documento es demasiado complejo para analizarlo. Puedes descartar este borrador y certificarlo con la certificación privada, que no necesita análisis.",
     noContent: "El proveedor de IA no devolvió contenido para este documento. Inténtalo de nuevo.",
